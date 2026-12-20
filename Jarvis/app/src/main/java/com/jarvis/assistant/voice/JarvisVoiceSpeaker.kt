@@ -34,6 +34,7 @@ class JarvisVoiceSpeaker(context: Context) : TextToSpeech.OnInitListener {
     private var desiredVoiceName: String = ""
     private var desiredRate: Float = 1.0f
     private var desiredPitch: Float = 0.96f
+    private var pendingSpeech: Pair<String, (() -> Unit)?>? = null
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) {
@@ -73,6 +74,10 @@ class JarvisVoiceSpeaker(context: Context) : TextToSpeech.OnInitListener {
 
         loadVoiceList(engine)
         applySettings(desiredVoiceName, desiredRate, desiredPitch)
+        pendingSpeech?.let { (text, callback) ->
+            pendingSpeech = null
+            speak(text, callback)
+        }
     }
 
     private fun loadVoiceList(engine: TextToSpeech) {
@@ -136,8 +141,12 @@ class JarvisVoiceSpeaker(context: Context) : TextToSpeech.OnInitListener {
 
     fun speak(text: String, onDone: (() -> Unit)? = null) {
         val cleaned = text.trim()
-        if (cleaned.isEmpty() || !isReady) {
+        if (cleaned.isEmpty()) {
             onDone?.let { mainHandler.post(it) }
+            return
+        }
+        if (!isReady) {
+            pendingSpeech = cleaned to onDone
             return
         }
         val engine = tts ?: run {
@@ -158,11 +167,13 @@ class JarvisVoiceSpeaker(context: Context) : TextToSpeech.OnInitListener {
 
     fun stop() {
         callbacks.clear()
+        pendingSpeech = null
         runCatching { tts?.stop() }
     }
 
     fun shutdown() {
         callbacks.clear()
+        pendingSpeech = null
         runCatching {
             tts?.stop()
             tts?.shutdown()

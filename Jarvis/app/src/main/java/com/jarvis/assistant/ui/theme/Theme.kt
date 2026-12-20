@@ -42,6 +42,42 @@ private val NeonPalette = DarkPalette.copy(
     borderSubtle = androidx.compose.ui.graphics.Color(0x55E879F9)
 )
 
+private val OceanPalette = DarkPalette.copy(
+    void = androidx.compose.ui.graphics.Color(0xFF061019),
+    surfaceDark = androidx.compose.ui.graphics.Color(0xFF0B1B28),
+    surfaceElevated = androidx.compose.ui.graphics.Color(0xFF10283A),
+    surfaceGlass = androidx.compose.ui.graphics.Color(0xD9081D2B),
+    purpleDeep = androidx.compose.ui.graphics.Color(0xFF0C4A6E),
+    purple = androidx.compose.ui.graphics.Color(0xFF0369A1),
+    purpleGlow = androidx.compose.ui.graphics.Color(0xFF38BDF8),
+    lavender = androidx.compose.ui.graphics.Color(0xFFBAE6FD),
+    blueDeep = androidx.compose.ui.graphics.Color(0xFF164E63),
+    blueElectric = androidx.compose.ui.graphics.Color(0xFF0284C7),
+    cyanGlow = androidx.compose.ui.graphics.Color(0xFF2DD4BF),
+    ice = androidx.compose.ui.graphics.Color(0xFFCCFBF1),
+    textPrimary = androidx.compose.ui.graphics.Color(0xFFF0F9FF),
+    textSecondary = androidx.compose.ui.graphics.Color(0xFFA8C5D8),
+    borderSubtle = androidx.compose.ui.graphics.Color(0x3338BDF8)
+)
+
+private val SunsetPalette = DarkPalette.copy(
+    void = androidx.compose.ui.graphics.Color(0xFF140B12),
+    surfaceDark = androidx.compose.ui.graphics.Color(0xFF21111A),
+    surfaceElevated = androidx.compose.ui.graphics.Color(0xFF301923),
+    surfaceGlass = androidx.compose.ui.graphics.Color(0xD91F1018),
+    purpleDeep = androidx.compose.ui.graphics.Color(0xFF7C2D12),
+    purple = androidx.compose.ui.graphics.Color(0xFFC2410C),
+    purpleGlow = androidx.compose.ui.graphics.Color(0xFFFB7185),
+    lavender = androidx.compose.ui.graphics.Color(0xFFFFD1C1),
+    blueDeep = androidx.compose.ui.graphics.Color(0xFF7C2D12),
+    blueElectric = androidx.compose.ui.graphics.Color(0xFFF97316),
+    cyanGlow = androidx.compose.ui.graphics.Color(0xFFFBBF24),
+    ice = androidx.compose.ui.graphics.Color(0xFFFFEDD5),
+    textPrimary = androidx.compose.ui.graphics.Color(0xFFFFF7ED),
+    textSecondary = androidx.compose.ui.graphics.Color(0xFFD8B8A7),
+    borderSubtle = androidx.compose.ui.graphics.Color(0x33FB7185)
+)
+
 @Composable
 fun JarvisTheme(
     style: JarvisThemeStyle = JarvisThemeStyle.DARK,
@@ -51,6 +87,8 @@ fun JarvisTheme(
         JarvisThemeStyle.DARK -> DarkPalette
         JarvisThemeStyle.FOREST -> ForestPalette
         JarvisThemeStyle.NEON -> NeonPalette
+        JarvisThemeStyle.OCEAN -> OceanPalette
+        JarvisThemeStyle.SUNSET -> SunsetPalette
     }
 
     CompositionLocalProvider(LocalJarvisPalette provides palette) {

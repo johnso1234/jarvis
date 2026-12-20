@@ -106,6 +106,10 @@ fun SettingsScreen(
     var voiceMenuExpanded by remember { mutableStateOf(false) }
     var aiProviderMenuExpanded by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
+    var aiApiBaseUrl by remember(settings.aiProvider) { mutableStateOf(settings.aiApiBaseUrl) }
+    var aiModel by remember(settings.aiProvider) { mutableStateOf(settings.aiModel) }
+    var aiApiKey by remember(settings.aiProvider) { mutableStateOf(settings.aiApiKey) }
+    var aiSettingsSaved by remember(settings.aiProvider) { mutableStateOf(true) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding(),
@@ -241,7 +245,7 @@ fun SettingsScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = if (mode == WakeWordMode.BATTERY_SAVER_VAD) "Best battery" else "Fastest trigger",
+                                text = mode.subtitle,
                                 color = JarvisTextSecondary,
                                 fontSize = 11.sp
                             )
@@ -687,19 +691,56 @@ fun SettingsScreen(
                 )
                 SettingsTextField(
                     label = "API Base URL",
-                    value = settings.aiApiBaseUrl,
-                    onValueChange = { v -> onUpdate { it.copy(aiApiBaseUrl = v) } }
+                    value = aiApiBaseUrl,
+                    onValueChange = {
+                        aiApiBaseUrl = it
+                        aiSettingsSaved = false
+                    },
+                    debounceChanges = false
                 )
                 SettingsTextField(
                     label = "Model",
-                    value = settings.aiModel,
-                    onValueChange = { v -> onUpdate { it.copy(aiModel = v) } }
+                    value = aiModel,
+                    onValueChange = {
+                        aiModel = it
+                        aiSettingsSaved = false
+                    },
+                    debounceChanges = false
                 )
                 SettingsTextField(
                     label = "API Key (stored locally on device)",
-                    value = settings.aiApiKey,
-                    onValueChange = { v -> onUpdate { it.copy(aiApiKey = v) } },
-                    isPassword = true
+                    value = aiApiKey,
+                    onValueChange = {
+                        aiApiKey = it
+                        aiSettingsSaved = false
+                    },
+                    isPassword = true,
+                    debounceChanges = false
+                )
+                Button(
+                    onClick = {
+                        onUpdate {
+                            it.copy(
+                                aiApiBaseUrl = aiApiBaseUrl.trim(),
+                                aiModel = aiModel.trim(),
+                                aiApiKey = aiApiKey.trim()
+                            )
+                        }
+                        aiSettingsSaved = true
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = JarvisPurple,
+                        contentColor = Color.White
+                    )
+                ) {
+                    Text("Save API settings")
+                }
+                Text(
+                    text = if (aiSettingsSaved) "API settings saved on this device." else "You have unsaved API settings.",
+                    color = if (aiSettingsSaved) JarvisSuccess else JarvisTextSecondary,
+                    fontSize = 11.sp
                 )
             }
         }
@@ -828,7 +869,8 @@ private fun SettingsTextField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit,
-    isPassword: Boolean = false
+    isPassword: Boolean = false,
+    debounceChanges: Boolean = true
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     var text by remember(label) { mutableStateOf(value) }
@@ -838,7 +880,7 @@ private fun SettingsTextField(
         if (!isFocused && text != value) text = value
     }
     LaunchedEffect(text, isFocused) {
-        if (isFocused && text != value) {
+        if (debounceChanges && isFocused && text != value) {
             delay(300)
             onValueChange(text)
         }
@@ -846,7 +888,10 @@ private fun SettingsTextField(
 
     OutlinedTextField(
         value = text,
-        onValueChange = { text = it },
+        onValueChange = {
+            text = it
+            if (!debounceChanges) onValueChange(it)
+        },
         modifier = Modifier
             .fillMaxWidth()
             .onFocusChanged { focusState ->

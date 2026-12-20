@@ -21,12 +21,14 @@ import com.jarvis.assistant.JarvisApplication
 import com.jarvis.assistant.R
 import com.jarvis.assistant.commands.CommandExecutor
 import com.jarvis.assistant.commands.CommandParser
+import com.jarvis.assistant.commands.ParsedCommand
 import com.jarvis.assistant.commands.JarvisPersonality
 import com.jarvis.assistant.core.AssistantPhase
 import com.jarvis.assistant.core.InteractionRecord
 import com.jarvis.assistant.core.JarvisPermissions
 import com.jarvis.assistant.core.JarvisSettings
 import com.jarvis.assistant.core.JarvisState
+import com.jarvis.assistant.core.WakeWordMode
 import com.jarvis.assistant.overlay.FloatingOverlayController
 import com.jarvis.assistant.ui.MainActivity
 import com.jarvis.assistant.voice.JarvisVoiceSpeaker
@@ -48,7 +50,7 @@ class JarvisAssistantService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private lateinit var speaker: JarvisVoiceSpeaker
+    private var speaker: JarvisVoiceSpeaker? = null
     private lateinit var speechListener: SpeechCommandListener
     private lateinit var commandExecutor: CommandExecutor
     private lateinit var overlayController: FloatingOverlayController
@@ -76,9 +78,11 @@ class JarvisAssistantService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        speaker = JarvisVoiceSpeaker(this)
         speechListener = SpeechCommandListener(this)
         commandExecutor = CommandExecutor(this)
+        serviceScope.launch(Dispatchers.IO) {
+            commandExecutor.warmAppCache()
+        }
         overlayController = FloatingOverlayController(
             context = this,
             onTapListen = { startActiveCommandSession(skipGreeting = true) },
@@ -133,7 +137,7 @@ class JarvisAssistantService : Service() {
                 currentSettings = settings
                 wakeDetector.configure(settings.wakeWordSensitivity, settings.wakeWordMode)
                 offlineWakeEngine.configure(settings.customWakeAliases)
-                speaker.applySettings(
+                speaker?.applySettings(
                     settings.selectedVoiceName,
                     settings.speechRate,
                     settings.speechPitch
@@ -205,7 +209,7 @@ class JarvisAssistantService : Service() {
 
             ACTION_SPEAK_SAMPLE -> {
                 val sample = "At your service, ${currentSettings.userTitle.ifBlank { "sir" }}. All systems are online and standing by."
-                speaker.speak(sample)
+                speakAndRelease(sample)
             }
         }
 
@@ -241,7 +245,7 @@ class JarvisAssistantService : Service() {
         offlineWakeEngine.release()
         wakeDetector.stop()
         speechListener.destroy()
-        speaker.shutdown()
+        releaseSpeaker()
         overlayController.destroy()
         releaseWakeLock()
         JarvisState.setServiceRunning(false)
@@ -325,7 +329,9 @@ class JarvisAssistantService : Service() {
 
             JarvisState.setPhase(AssistantPhase.WAKE_LISTENING, "")
 
-            if (offlineWakeEngine.isAvailable()) {
+            if (currentSettings.wakeWordMode == WakeWordMode.HIGH_RESPONSIVENESS &&
+                offlineWakeEngine.isAvailable()
+            ) {
                 wakeDetector.stop()
                 offlineWakeEngine.configure(
                     currentSettings.customWakeAliases
@@ -340,8 +346,8 @@ class JarvisAssistantService : Service() {
 
             // Fallback when offline Vosk model isn't downloaded yet
             usingOfflineEngine = false
-            offlineWakeEngine.stop()
-            JarvisState.setWakeEngineLabel("VAD + SpeechRecognizer")
+            offlineWakeEngine.release()
+            JarvisState.setWakeEngineLabel("Low-memory VAD")
             wakeDetector.configure(currentSettings.wakeWordSensitivity, currentSettings.wakeWordMode)
             wakeDetector.start()
         }
@@ -411,7 +417,7 @@ class JarvisAssistantService : Service() {
             isInActiveSession = true
             stopAllWakeEngines()
             speechListener.cancel()
-            speaker.stop()
+            releaseSpeaker()
             acquireWakeLock()
 
             JarvisState.setTranscript("")
@@ -421,7 +427,7 @@ class JarvisAssistantService : Service() {
             if (!skipGreeting && currentSettings.speechFeedbackEnabled) {
                 val greeting = JarvisPersonality.wakeGreeting(currentSettings.userTitle)
                 JarvisState.setPhase(AssistantPhase.SPEAKING, greeting)
-                speaker.speak(greeting) {
+                speakAndRelease(greeting) {
                     listenForCommand()
                 }
             } else {
@@ -473,7 +479,7 @@ class JarvisAssistantService : Service() {
             isInActiveSession = true
             stopAllWakeEngines()
             speechListener.cancel()
-            speaker.stop()
+            releaseSpeaker()
             acquireWakeLock()
 
             JarvisState.setTranscript(text)
@@ -484,9 +490,18 @@ class JarvisAssistantService : Service() {
 
     private fun processUserCommand(rawText: String) {
         serviceScope.launch {
-            JarvisState.setPhase(AssistantPhase.THINKING, "Thinking…")
             val parsed = CommandParser.parse(rawText)
-            val result = commandExecutor.execute(parsed, currentSettings)
+            JarvisState.setPhase(
+                AssistantPhase.THINKING,
+                if (parsed is ParsedCommand.OpenApp) {
+                    "Opening ${parsed.appName}…"
+                } else {
+                    "Thinking…"
+                }
+            )
+            val result = withContext(Dispatchers.IO) {
+                commandExecutor.execute(parsed, currentSettings)
+            }
 
             JarvisState.addHistory(
                 InteractionRecord(
@@ -505,7 +520,7 @@ class JarvisAssistantService : Service() {
 
             if (currentSettings.speechFeedbackEnabled && result.spokenResponse.isNotBlank()) {
                 JarvisState.setPhase(AssistantPhase.SPEAKING, result.displayResponse)
-                speaker.speak(result.spokenResponse) {
+                speakAndRelease(result.spokenResponse) {
                     JarvisState.setPhase(AssistantPhase.RESPONDED, result.displayResponse)
                     overlayController.scheduleAutoDismiss(dismissMs)
                     isInActiveSession = false
@@ -536,10 +551,38 @@ class JarvisAssistantService : Service() {
         overlayController.scheduleAutoDismiss(4200L)
     }
 
+    private fun speakAndRelease(text: String, onDone: () -> Unit = {}) {
+        val activeSpeaker = getSpeaker()
+        activeSpeaker.speak(text) {
+            if (speaker === activeSpeaker) {
+                activeSpeaker.shutdown()
+                speaker = null
+            }
+            onDone()
+        }
+    }
+
+    private fun getSpeaker(): JarvisVoiceSpeaker {
+        speaker?.let { return it }
+        return JarvisVoiceSpeaker(this).also { created ->
+            created.applySettings(
+                currentSettings.selectedVoiceName,
+                currentSettings.speechRate,
+                currentSettings.speechPitch
+            )
+            speaker = created
+        }
+    }
+
+    private fun releaseSpeaker() {
+        speaker?.shutdown()
+        speaker = null
+    }
+
     private fun onOverlayDismissed() {
         isInActiveSession = false
         speechListener.cancel()
-        speaker.stop()
+        releaseSpeaker()
         JarvisState.setAudioLevel(0f)
         releaseWakeLock()
         ensureWakeLoopRunning()
@@ -549,7 +592,7 @@ class JarvisAssistantService : Service() {
         resumeWakeJob?.cancel()
         stopAllWakeEngines()
         speechListener.cancel()
-        speaker.stop()
+        releaseSpeaker()
         overlayController.hide()
         isInActiveSession = false
         isWakeChecking = false

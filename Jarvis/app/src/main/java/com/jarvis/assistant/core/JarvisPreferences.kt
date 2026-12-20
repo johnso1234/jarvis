@@ -24,19 +24,21 @@ enum class FloatingBarStyle(val displayName: String, val subtitle: String) {
 
 enum class WakeWordMode(val displayName: String, val subtitle: String) {
     BATTERY_SAVER_VAD(
-        "Battery Saver (VAD)",
-        "Low-power audio gate triggers recognition only when speech is heard"
+        "Low Memory",
+        "Uses a lightweight speech gate and only opens recognition when you speak"
     ),
     HIGH_RESPONSIVENESS(
-        "Instant Listen",
-        "More aggressive gating for fastest “Hey Jarvis” pickup"
+        "Offline Wake Model",
+        "Keeps the offline Vosk model loaded for direct wake phrase spotting"
     )
 }
 
 enum class JarvisThemeStyle(val displayName: String, val subtitle: String) {
     DARK("Dark", "Classic purple and cyan"),
     FOREST("Forest", "Calm green tones"),
-    NEON("Neon", "Bright electric accents")
+    NEON("Neon", "Bright electric accents"),
+    OCEAN("Ocean", "Deep blue and aqua"),
+    SUNSET("Sunset", "Warm coral and amber")
 }
 
 enum class AiProvider(

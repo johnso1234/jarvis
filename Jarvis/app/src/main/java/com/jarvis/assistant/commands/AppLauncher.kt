@@ -14,6 +14,8 @@ data class InstalledApp(
 )
 
 class AppLauncher(private val context: Context) {
+    @Volatile
+    private var installedAppsCache: List<InstalledApp>? = null
 
     private val aliases = mapOf(
         "yt" to "youtube",
@@ -33,6 +35,13 @@ class AppLauncher(private val context: Context) {
     )
 
     fun listInstalledApps(): List<InstalledApp> {
+        installedAppsCache?.let { return it }
+        return synchronized(this) {
+            installedAppsCache ?: queryInstalledApps().also { installedAppsCache = it }
+        }
+    }
+
+    private fun queryInstalledApps(): List<InstalledApp> {
         val pm = context.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -48,6 +57,10 @@ class AppLauncher(private val context: Context) {
             )
         }.distinctBy { it.packageName }
             .sortedBy { it.label.lowercase(Locale.US) }
+    }
+
+    fun warmInstalledAppsCache() {
+        listInstalledApps()
     }
 
     fun findApp(query: String): InstalledApp? {

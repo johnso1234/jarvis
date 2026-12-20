@@ -26,16 +26,26 @@ class CommandExecutor(private val context: Context) {
     private val contactsResolver = ContactsResolver(context)
     private val weatherClient = WeatherClient(context)
 
+    fun warmAppCache() {
+        appLauncher.warmInstalledAppsCache()
+    }
+
     suspend fun execute(command: ParsedCommand, settings: JarvisSettings): CommandResult {
         return when (command) {
             is ParsedCommand.OpenApp -> {
                 if (!settings.enableAppControl) {
                     return CommandResult("App control is disabled in Settings, ${settings.userTitle}.", category = "App", succeeded = false)
                 }
-                val app = appLauncher.openApp(command.appName)
+                val app = withContext(Dispatchers.IO) { appLauncher.openApp(command.appName) }
                 if (app != null) {
                     val line = JarvisPersonality.openingApp(app.label)
-                    CommandResult(line, line, category = "App", succeeded = true, shouldDismissQuickly = true)
+                    CommandResult(
+                        spokenResponse = "",
+                        displayResponse = line,
+                        category = "App",
+                        succeeded = true,
+                        shouldDismissQuickly = true
+                    )
                 } else {
                     CommandResult(
                         "I couldn't find an app called ${command.appName}.",
@@ -49,7 +59,9 @@ class CommandExecutor(private val context: Context) {
                 if (!settings.enableAppControl) {
                     return CommandResult("App control is disabled in Settings.", category = "Search", succeeded = false)
                 }
-                val (ok, message) = appLauncher.searchInApp(command.appName, command.query)
+                val (ok, message) = withContext(Dispatchers.IO) {
+                    appLauncher.searchInApp(command.appName, command.query)
+                }
                 CommandResult(message, message, category = "Search", succeeded = ok, shouldDismissQuickly = ok)
             }
 

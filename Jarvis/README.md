@@ -10,6 +10,7 @@ A production-structured Android personal AI assistant built with **Kotlin**, **J
   - **Fallback Engine — Battery-Saver VAD:** Uses an adaptive `AudioRecord` Voice Activity Detector (`WakeWordDetector`) + `SpeechRecognizer` when the offline model isn't downloaded yet.
   - Supports **single-breath inline commands**: saying *“Hey Jarvis, open YouTube and search for Jarvis AI”* executes immediately without a second prompt.
   - Requires a complete configured wake phrase; bare “Jarvis,” fuzzy matches, and partial recognition results do not activate the assistant.
+  - **Low Memory** mode is the default: it uses the lightweight speech gate and does not keep the Vosk model loaded. **Offline Wake Model** mode is optional and uses more memory for direct keyword spotting.
 - **Floating Glassmorphism Bottom Bar**
   - Renders over any app using `WindowManager` (`TYPE_APPLICATION_OVERLAY`) with Jetpack Compose lifecycle ownership.
   - Three selectable styles in Settings: **Arc Glow**, **Minimal Pill**, and **Reactor Pulse**.
@@ -26,9 +27,9 @@ A production-structured Android personal AI assistant built with **Kotlin**, **J
   - Quick device info (`what time is it`, `what's the date`, `battery level`)
   - Witty assistant personality (`JarvisPersonality`) with local offline Q&A + arithmetic and optional ChatGPT, Grok, or Gemini API integration.
 - **Personalization & easier controls**
-  - Choose Dark, Forest, or Neon colors in Settings.
+  - Choose Dark, Forest, Neon, Ocean, or Sunset colors in Settings.
   - Adjust sliders with either the slider or accessible +/- buttons; text fields stay visible above the keyboard and save as you type.
-  - Open the selected AI provider's API-key page from Settings and enter the key locally on your device.
+  - Open the selected AI provider's API-key page from Settings, enter the key locally on your device, then select **Save API settings**.
 - **Quick Settings Tile & Boot Auto-Start**
   - Add the **Ask Jarvis** Quick Settings tile to summon Jarvis from anywhere.
   - Automatically resumes after reboot if enabled.
