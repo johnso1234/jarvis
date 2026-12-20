@@ -87,6 +87,7 @@ fun ArcReactorOrb(
         AssistantPhase.IDLE -> Color(0xFF3B2C66)
         else -> JarvisPurpleGlow
     }
+    val blueElectric = JarvisBlueElectric
 
     Canvas(modifier = modifier.size(size)) {
         val center = Offset(this.size.width / 2f, this.size.height / 2f)
@@ -99,7 +100,7 @@ fun ArcReactorOrb(
             brush = Brush.radialGradient(
                 colors = listOf(
                     primaryGlow.copy(alpha = 0.34f * glowIntensity),
-                    JarvisBlueElectric.copy(alpha = 0.16f * glowIntensity),
+                    blueElectric.copy(alpha = 0.16f * glowIntensity),
                     Color.Transparent
                 ),
                 center = center,
@@ -116,7 +117,7 @@ fun ArcReactorOrb(
             val arcSize = Size((radius - inset) * 2f, (radius - inset) * 2f)
             val topLeft = Offset(center.x - (radius - inset), center.y - (radius - inset))
             val sweepGradient = Brush.linearGradient(
-                colors = listOf(primaryGlow, activeAccent, JarvisBlueElectric)
+                colors = listOf(primaryGlow, activeAccent, blueElectric)
             )
             listOf(0f, 95f, 190f, 285f).forEach { start ->
                 drawArc(
