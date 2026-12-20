@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="jarvis_bg">#07060F</color>
+    <color name="jarvis_purple_deep">#4C1D95</color>
+    <color name="jarvis_purple">#7C3AED</color>
+    <color name="jarvis_purple_glow">#A855F7</color>
+    <color name="jarvis_blue_electric">#2563EB</color>
+    <color name="jarvis_cyan_glow">#38BDF8</color>
+</resources>

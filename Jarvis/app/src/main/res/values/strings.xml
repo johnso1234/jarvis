@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Jarvis</string>
+    <string name="tile_label">Ask Jarvis</string>
+    <string name="accessibility_service_label">Jarvis System Control</string>
+    <string name="accessibility_service_description">Allows Jarvis to take screenshots and perform quick navigation actions (Home, Back, Recents, Notifications, Lock Screen) when you ask by voice.</string>
+    <string name="notif_channel_name">Jarvis Wake Word Service</string>
+    <string name="notif_channel_desc">Keeps Jarvis listening for “Hey Jarvis” in the background.</string>
+</resources>
