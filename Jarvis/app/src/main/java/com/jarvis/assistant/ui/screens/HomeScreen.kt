@@ -78,6 +78,7 @@ import com.jarvis.assistant.ui.theme.JarvisSurfaceElevated
 import com.jarvis.assistant.ui.theme.JarvisTextPrimary
 import com.jarvis.assistant.ui.theme.JarvisTextSecondary
 import com.jarvis.assistant.ui.theme.JarvisWarning
+import com.jarvis.assistant.ui.theme.jarvisGlassSurface
 import com.jarvis.assistant.voice.ModelDownloadState
 
 @Composable
@@ -556,9 +557,7 @@ fun HomeScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(JarvisSurfaceDark)
-                        .border(1.dp, JarvisBorderSubtle, RoundedCornerShape(18.dp))
+                        .jarvisGlassSurface(RoundedCornerShape(18.dp))
                         .padding(20.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -607,12 +606,13 @@ private fun HistoryCard(record: InteractionRecord) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(JarvisSurfaceDark)
-            .border(
-                1.dp,
-                if (record.succeeded) JarvisBorderSubtle else JarvisError.copy(alpha = 0.35f),
-                RoundedCornerShape(16.dp)
+            .jarvisGlassSurface(
+                RoundedCornerShape(16.dp),
+                borderColor = if (record.succeeded) {
+                    JarvisBorderSubtle
+                } else {
+                    JarvisError.copy(alpha = 0.35f)
+                }
             )
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)

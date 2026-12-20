@@ -61,7 +61,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -86,9 +85,9 @@ import com.jarvis.assistant.ui.theme.JarvisPurpleGlow
 import com.jarvis.assistant.ui.theme.JarvisSuccess
 import com.jarvis.assistant.ui.theme.JarvisSurfaceDark
 import com.jarvis.assistant.ui.theme.JarvisSurfaceElevated
-import com.jarvis.assistant.ui.theme.JarvisSurfaceGlass
 import com.jarvis.assistant.ui.theme.JarvisTextPrimary
 import com.jarvis.assistant.ui.theme.JarvisTextSecondary
+import com.jarvis.assistant.ui.theme.jarvisGlassSurface
 import com.jarvis.assistant.voice.ModelDownloadState
 import com.jarvis.assistant.voice.VoiceOption
 import kotlin.math.roundToInt
@@ -115,6 +114,7 @@ fun SettingsScreen(
     var aiApiBaseUrl by remember(settings.aiProvider) { mutableStateOf(settings.aiApiBaseUrl) }
     var aiModel by remember(settings.aiProvider) { mutableStateOf(settings.aiModel) }
     var aiApiKey by remember(settings.aiProvider) { mutableStateOf(settings.aiApiKey) }
+    var aiFieldsResetVersion by remember { mutableStateOf(0) }
     var aiSettingsSaved by remember(settings.aiProvider) {
         mutableStateOf(settings.aiApiKey.isNotBlank())
     }
@@ -644,9 +644,7 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(JarvisSurfaceElevated)
-                            .border(1.dp, JarvisBorderSubtle, RoundedCornerShape(14.dp))
+                            .jarvisGlassSurface(RoundedCornerShape(14.dp))
                             .clickable(enabled = !aiSettingsTesting) { aiProviderMenuExpanded = true }
                             .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -685,6 +683,7 @@ fun SettingsScreen(
                                             )
                                         }
                                     }
+                                    aiFieldsResetVersion += 1
                                     aiProviderMenuExpanded = false
                                 }
                             )
@@ -708,9 +707,27 @@ fun SettingsScreen(
                     fontSize = 11.sp,
                     lineHeight = 15.sp
                 )
+                Button(
+                    onClick = {
+                        aiApiBaseUrl = settings.aiProvider.baseUrl
+                        aiModel = settings.aiProvider.defaultModel
+                        aiFieldsResetVersion += 1
+                        aiSettingsSaved = false
+                        aiSettingsStatus = "Provider defaults restored. Test the connection to save."
+                    },
+                    enabled = !aiSettingsTesting,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = JarvisSurfaceElevated,
+                        contentColor = JarvisCyanGlow
+                    )
+                ) {
+                    Text("Restore ${settings.aiProvider.displayName} defaults")
+                }
                 SettingsTextField(
                     label = "API Base URL",
                     value = aiApiBaseUrl,
+                    resetKey = aiFieldsResetVersion,
                     enabled = !aiSettingsTesting,
                     onValueChange = {
                         aiApiBaseUrl = it
@@ -722,6 +739,7 @@ fun SettingsScreen(
                 SettingsTextField(
                     label = "Model",
                     value = aiModel,
+                    resetKey = aiFieldsResetVersion,
                     enabled = !aiSettingsTesting,
                     onValueChange = {
                         aiModel = it
@@ -733,6 +751,7 @@ fun SettingsScreen(
                 SettingsTextField(
                     label = "API Key (stored locally on device)",
                     value = aiApiKey,
+                    resetKey = aiFieldsResetVersion,
                     enabled = !aiSettingsTesting,
                     onValueChange = {
                         aiApiKey = it
@@ -818,17 +837,7 @@ private fun SettingsCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                Brush.linearGradient(listOf(JarvisSurfaceGlass, JarvisSurfaceDark))
-            )
-            .border(
-                1.dp,
-                Brush.linearGradient(
-                    listOf(Color.White.copy(alpha = 0.24f), JarvisBorderSubtle, JarvisBorderSubtle)
-                ),
-                RoundedCornerShape(22.dp)
-            )
+            .jarvisGlassSurface(RoundedCornerShape(22.dp))
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -941,10 +950,11 @@ private fun SettingsTextField(
     onValueChange: (String) -> Unit,
     isPassword: Boolean = false,
     debounceChanges: Boolean = true,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    resetKey: Int = 0
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
-    var text by remember(label) { mutableStateOf(value) }
+    var text by remember(label, resetKey) { mutableStateOf(value) }
     var isFocused by remember(label) { mutableStateOf(false) }
 
     LaunchedEffect(value, isFocused) {

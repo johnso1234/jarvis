@@ -7,7 +7,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -61,14 +61,13 @@ import com.jarvis.assistant.ui.screens.HomeScreen
 import com.jarvis.assistant.ui.screens.PermissionsScreen
 import com.jarvis.assistant.ui.screens.SettingsScreen
 import com.jarvis.assistant.ui.theme.JarvisBlueDeep
-import com.jarvis.assistant.ui.theme.JarvisBorderSubtle
 import com.jarvis.assistant.ui.theme.JarvisCyanGlow
 import com.jarvis.assistant.ui.theme.JarvisPurpleDeep
 import com.jarvis.assistant.ui.theme.JarvisPurpleGlow
-import com.jarvis.assistant.ui.theme.JarvisSurfaceGlass
 import com.jarvis.assistant.ui.theme.JarvisTextSecondary
 import com.jarvis.assistant.ui.theme.JarvisTheme
 import com.jarvis.assistant.ui.theme.JarvisVoid
+import com.jarvis.assistant.ui.theme.jarvisGlassSurface
 import com.jarvis.assistant.voice.JarvisVoiceSpeaker
 import com.jarvis.assistant.voice.VoskModelManager
 import kotlinx.coroutines.launch
@@ -182,6 +181,28 @@ class MainActivity : ComponentActivity() {
                             )
                         )
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(x = 120.dp, y = 110.dp)
+                            .size(360.dp)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(JarvisCyanGlow.copy(alpha = 0.16f), Color.Transparent)
+                                )
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .offset(x = (-150).dp, y = (-70).dp)
+                            .size(420.dp)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(JarvisPurpleGlow.copy(alpha = 0.16f), Color.Transparent)
+                                )
+                            )
+                    )
                     Scaffold(
                         containerColor = Color.Transparent,
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -325,9 +346,7 @@ private fun JarvisBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(JarvisSurfaceGlass)
-                .border(1.dp, JarvisBorderSubtle, RoundedCornerShape(26.dp))
+                .jarvisGlassSurface(RoundedCornerShape(26.dp))
                 .padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically

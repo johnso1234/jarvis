@@ -2,7 +2,17 @@ package com.jarvis.assistant.ui.theme
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 data class JarvisPalette(
     val void: Color,
@@ -47,7 +57,7 @@ val JarvisDefaultPalette = JarvisPalette(
 )
 
 val LocalJarvisPalette = staticCompositionLocalOf { JarvisDefaultPalette }
-val LocalJarvisGlassOpacity = androidx.compose.runtime.staticCompositionLocalOf { 0.88f }
+val LocalJarvisGlassOpacity = staticCompositionLocalOf { 0.88f }
 
 val JarvisVoid: Color @Composable get() = LocalJarvisPalette.current.void
 val JarvisSurfaceDark: Color @Composable get() =
@@ -68,4 +78,56 @@ val JarvisTextSecondary: Color @Composable get() = LocalJarvisPalette.current.te
 val JarvisSuccess: Color @Composable get() = LocalJarvisPalette.current.success
 val JarvisWarning: Color @Composable get() = LocalJarvisPalette.current.warning
 val JarvisError: Color @Composable get() = LocalJarvisPalette.current.error
+
+@Composable
+fun Modifier.jarvisGlassSurface(
+    shape: Shape,
+    borderColor: Color? = null,
+    borderBrush: Brush? = null,
+    borderWidth: Dp = 1.dp
+): Modifier {
+    val palette = LocalJarvisPalette.current
+    val opacity = LocalJarvisGlassOpacity.current
+    val fill = Brush.verticalGradient(
+        listOf(
+            palette.surfaceElevated.copy(alpha = opacity * 0.88f),
+            palette.surfaceGlass.copy(alpha = opacity),
+            palette.surfaceDark.copy(alpha = opacity * 0.94f)
+        )
+    )
+    val edge = Brush.linearGradient(
+        listOf(
+            Color.White.copy(alpha = 0.38f),
+            palette.cyanGlow.copy(alpha = 0.30f),
+            palette.borderSubtle.copy(alpha = 0.85f),
+            Color.White.copy(alpha = 0.16f)
+        )
+    )
+    val reflection = Brush.horizontalGradient(
+        listOf(
+            Color.Transparent,
+            Color.White.copy(alpha = 0.28f),
+            palette.cyanGlow.copy(alpha = 0.17f),
+            Color.Transparent
+        )
+    )
+    return this
+        .clip(shape)
+        .background(fill)
+        .border(
+            borderWidth,
+            borderBrush ?: borderColor?.let { Brush.linearGradient(listOf(it, it)) } ?: edge,
+            shape
+        )
+        .drawWithContent {
+            drawContent()
+            val inset = 22.dp.toPx()
+            drawLine(
+                brush = reflection,
+                start = Offset(inset, 1.dp.toPx()),
+                end = Offset(size.width - inset, 1.dp.toPx()),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+}
 val JarvisBorderSubtle: Color @Composable get() = LocalJarvisPalette.current.borderSubtle

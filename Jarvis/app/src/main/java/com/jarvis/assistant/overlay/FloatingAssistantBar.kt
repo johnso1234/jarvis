@@ -14,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -65,7 +64,7 @@ import com.jarvis.assistant.ui.theme.JarvisCyanGlow
 import com.jarvis.assistant.ui.theme.JarvisError
 import com.jarvis.assistant.ui.theme.JarvisPurple
 import com.jarvis.assistant.ui.theme.JarvisPurpleGlow
-import com.jarvis.assistant.ui.theme.JarvisSurfaceGlass
+import com.jarvis.assistant.ui.theme.jarvisGlassSurface
 import com.jarvis.assistant.ui.theme.JarvisTextPrimary
 import com.jarvis.assistant.ui.theme.JarvisTextSecondary
 import kotlin.math.roundToInt
@@ -196,9 +195,11 @@ private fun ArcGlowBarContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .shadow(20.dp, RoundedCornerShape(28.dp), ambientColor = JarvisPurpleGlow)
-                .clip(RoundedCornerShape(28.dp))
-                .background(JarvisSurfaceGlass)
-                .border(1.4.dp, borderBrush, RoundedCornerShape(28.dp))
+                .jarvisGlassSurface(
+                    RoundedCornerShape(28.dp),
+                    borderBrush = borderBrush,
+                    borderWidth = 1.4.dp
+                )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -319,9 +320,7 @@ private fun MinimalPillBarContent(
                 modifier = Modifier
                     .widthIn(max = 320.dp)
                     .padding(bottom = 10.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(JarvisSurfaceGlass)
-                    .border(1.dp, borderBrush, RoundedCornerShape(18.dp))
+                    .jarvisGlassSurface(RoundedCornerShape(18.dp), borderBrush = borderBrush)
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 Text(
@@ -339,9 +338,11 @@ private fun MinimalPillBarContent(
             modifier = Modifier
                 .widthIn(min = 210.dp, max = 330.dp)
                 .shadow(16.dp, CircleShape, ambientColor = JarvisCyanGlow)
-                .clip(CircleShape)
-                .background(JarvisSurfaceGlass)
-                .border(1.5.dp, borderBrush, CircleShape)
+                .jarvisGlassSurface(
+                    CircleShape,
+                    borderBrush = borderBrush,
+                    borderWidth = 1.5.dp
+                )
                 .clickable(onClick = onTapListen)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -410,9 +411,7 @@ private fun ReactorPulseBarContent(
         Box(
             modifier = Modifier
                 .widthIn(max = 330.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(JarvisSurfaceGlass)
-                .border(1.dp, borderBrush, RoundedCornerShape(22.dp))
+                .jarvisGlassSurface(RoundedCornerShape(22.dp), borderBrush = borderBrush)
                 .clickable(onClick = onDismiss)
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {

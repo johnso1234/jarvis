@@ -6,8 +6,13 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.net.URL
+import java.security.cert.CertPathValidatorException
 import java.util.Locale
+import javax.net.ssl.SSLException
+import kotlinx.coroutines.CancellationException
 import kotlin.random.Random
 
 /**
@@ -47,12 +52,13 @@ object JarvisPersonality {
         val trimmed = prompt.trim()
         if (trimmed.isEmpty()) return ConversationAnswer(wakeGreeting(settings.userTitle), succeeded = true)
 
-        // If user configured an OpenAI-compatible API key (OpenAI, Gemini OpenAI compat, Groq, Ollama, etc.)
+        // If the user configured an OpenAI-compatible HTTPS endpoint and API key.
         if (settings.aiApiKey.isNotBlank() && settings.enableAiConversation) {
             val remote = askOpenAiCompatible(trimmed, settings)
             if (remote.isSuccess) return ConversationAnswer(remote.getOrThrow(), succeeded = true)
             val error = (remote.exceptionOrNull()?.message ?: "unknown connection error")
                 .replace(settings.aiApiKey, "[hidden]")
+                .replace(settings.aiApiBaseUrl, "[endpoint]")
             return ConversationAnswer("I couldn't connect to the configured AI service: $error", succeeded = false)
         }
 
@@ -64,7 +70,7 @@ object JarvisPersonality {
 
     suspend fun testConnection(baseUrl: String, model: String, apiKey: String): Result<Unit> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 require(apiKey.isNotBlank()) { "Enter an API key first." }
                 require(model.isNotBlank()) { "Enter a model name first." }
                 requestCompletion(
@@ -75,27 +81,62 @@ object JarvisPersonality {
                     prompt = "Connection test",
                     maxTokens = 24
                 )
-                Unit
+                Result.success(Unit)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Result.failure(IllegalStateException(userFacingApiError(error), error))
             }
         }
 
     private suspend fun askOpenAiCompatible(prompt: String, settings: JarvisSettings): Result<String> =
         withContext(Dispatchers.IO) {
-            runCatching {
+            try {
                 val systemPrompt =
                     "You are Jarvis, a calm, sharp, slightly witty personal AI assistant inspired by Iron Man's Jarvis. " +
                         "Address the user respectfully as \"${settings.userTitle.ifBlank { "sir" }}\" occasionally, " +
                         "keep answers concise (1 to 3 spoken sentences), direct, and completely free of markdown formatting."
-                requestCompletion(
-                    baseUrl = settings.aiApiBaseUrl,
-                    model = settings.aiModel,
-                    apiKey = settings.aiApiKey,
-                    systemPrompt = systemPrompt,
-                    prompt = prompt,
-                    maxTokens = 180
+                Result.success(
+                    requestCompletion(
+                        baseUrl = settings.aiApiBaseUrl,
+                        model = settings.aiModel,
+                        apiKey = settings.aiApiKey,
+                        systemPrompt = systemPrompt,
+                        prompt = prompt,
+                        maxTokens = 180
+                    )
                 )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Result.failure(IllegalStateException(userFacingApiError(error), error))
             }
         }
+
+    private fun userFacingApiError(error: Exception): String = when (error) {
+        is SocketTimeoutException ->
+            "The API took too long to respond. Check your connection, then try again."
+        is UnknownHostException ->
+            "Jarvis couldn't reach the API host. Check your internet connection and API Base URL."
+        is SSLException, is CertPathValidatorException ->
+            "The secure connection failed. Check your device date, network, and API Base URL."
+        else -> {
+            val message = error.message ?: "Unknown API error."
+            when {
+                message.startsWith("HTTP 400") ->
+                    "$message. Check that the selected model supports chat completions."
+                message.startsWith("HTTP 401") ->
+                    "$message. Check that the API key is correct and active."
+                message.startsWith("HTTP 403") ->
+                    "$message. Check that this key and account have access to the selected model."
+                message.startsWith("HTTP 404") ->
+                    "$message. Check the API Base URL and exact model name. For Gemini, try gemini-2.5-flash."
+                message.startsWith("HTTP 429") ->
+                    "$message. Check your provider's rate limits, quota, or billing."
+                else -> message
+            }
+        }
+    }
 
     private fun requestCompletion(
         baseUrl: String,
@@ -114,8 +155,8 @@ object JarvisPersonality {
         val endpoint = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
-            connectTimeout = 9000
-            readTimeout = 15000
+            connectTimeout = 20_000
+            readTimeout = 30_000
             instanceFollowRedirects = false
             doOutput = true
             setRequestProperty("Content-Type", "application/json")

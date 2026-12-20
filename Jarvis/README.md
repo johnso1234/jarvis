@@ -13,6 +13,7 @@ A production-structured Android personal AI assistant built with **Kotlin**, **J
   - **Low Memory** mode is the default: it uses the lightweight speech gate and does not keep the Vosk model loaded. **Offline Wake Model** mode is optional and uses more memory for direct keyword spotting.
 - **Floating Glassmorphism Bottom Bar**
   - Renders over any app using `WindowManager` (`TYPE_APPLICATION_OVERLAY`) with Jetpack Compose lifecycle ownership.
+  - Layered translucent gradients, ambient color reflections, and thin specular edge highlights create a more tactile liquid-glass look without costly live blur.
   - Three selectable styles in Settings: **Arc Glow**, **Minimal Pill**, and **Reactor Pulse**.
   - Reactive live audio waveform, purple/electric-blue neon aura, swipe-down to dismiss, tap to re-listen, and configurable auto-dismiss timeout.
 - **Natural Language Commands & System Control**
@@ -31,7 +32,7 @@ A production-structured Android personal AI assistant built with **Kotlin**, **J
 - **Personalization & easier controls**
   - Choose Dark, Forest, Neon, Ocean, or Sunset colors and adjust glass opacity in Settings.
   - Adjust sliders with either the slider or accessible +/- buttons; text fields stay visible above the keyboard and save as you type.
-  - Open the selected AI provider's API-key page from Settings, enter the key locally on your device, then select **Test & Save API settings**. Jarvis confirms the API responds before saving; API errors are shown instead of hidden by a local fallback.
+  - Open the selected AI provider's API-key page from Settings, enter the key locally on your device, then select **Test & Save API settings**. Jarvis confirms the API responds before saving; API errors include useful hints instead of being hidden by a local fallback. Use **Restore provider defaults** to recover from an invalid model or endpoint.
 - **Quick Settings Tile & Boot Auto-Start**
   - Add the **Ask Jarvis** Quick Settings tile to summon Jarvis from anywhere.
   - Automatically resumes after reboot if enabled.
