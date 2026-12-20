@@ -81,6 +81,7 @@ private val SunsetPalette = DarkPalette.copy(
 @Composable
 fun JarvisTheme(
     style: JarvisThemeStyle = JarvisThemeStyle.DARK,
+    glassOpacity: Float = 0.88f,
     content: @Composable () -> Unit
 ) {
     val palette = when (style) {
@@ -91,7 +92,10 @@ fun JarvisTheme(
         JarvisThemeStyle.SUNSET -> SunsetPalette
     }
 
-    CompositionLocalProvider(LocalJarvisPalette provides palette) {
+    CompositionLocalProvider(
+        LocalJarvisPalette provides palette,
+        LocalJarvisGlassOpacity provides glassOpacity.coerceIn(0.55f, 0.98f)
+    ) {
         MaterialTheme(
             colorScheme = darkColorScheme(
                 primary = palette.purpleGlow,

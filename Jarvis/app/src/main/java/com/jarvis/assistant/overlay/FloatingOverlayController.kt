@@ -47,15 +47,18 @@ class FloatingOverlayController(
     private val styleFlow = kotlinx.coroutines.flow.MutableStateFlow(FloatingBarStyle.ARC_GLOW)
     private val glowFlow = kotlinx.coroutines.flow.MutableStateFlow(0.85f)
     private val themeFlow = kotlinx.coroutines.flow.MutableStateFlow(JarvisThemeStyle.DARK)
+    private val glassOpacityFlow = kotlinx.coroutines.flow.MutableStateFlow(0.88f)
 
     fun updateAppearance(
         style: FloatingBarStyle,
         glowIntensity: Float,
-        themeStyle: JarvisThemeStyle
+        themeStyle: JarvisThemeStyle,
+        glassOpacity: Float
     ) {
         styleFlow.value = style
         glowFlow.value = glowIntensity
         themeFlow.value = themeStyle
+        glassOpacityFlow.value = glassOpacity
     }
 
     fun show() {
@@ -127,7 +130,8 @@ class FloatingOverlayController(
                 val style by styleFlow.collectAsState()
                 val glow by glowFlow.collectAsState()
                 val theme by themeFlow.collectAsState()
-                JarvisTheme(style = theme) {
+                val glassOpacity by glassOpacityFlow.collectAsState()
+                JarvisTheme(style = theme, glassOpacity = glassOpacity) {
                     FloatingAssistantBar(
                         visible = runtime.isOverlayVisible,
                         style = style,

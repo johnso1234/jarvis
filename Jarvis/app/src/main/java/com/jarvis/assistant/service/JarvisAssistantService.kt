@@ -146,7 +146,8 @@ class JarvisAssistantService : Service() {
                 overlayController.updateAppearance(
                     settings.floatingBarStyle,
                     settings.glowIntensity,
-                    settings.themeStyle
+                    settings.themeStyle,
+                    settings.glassOpacity
                 )
                 if (JarvisState.state.value.isServiceRunning && !isInActiveSession && !isWakeChecking) {
                     if (settings.wakeWordEnabled) {
@@ -540,7 +541,8 @@ class JarvisAssistantService : Service() {
         overlayController.updateAppearance(
             currentSettings.floatingBarStyle,
             currentSettings.glowIntensity,
-            currentSettings.themeStyle
+            currentSettings.themeStyle,
+            currentSettings.glassOpacity
         )
         JarvisState.setTranscript("Hey Jarvis, what's the weather?")
         JarvisState.setPhase(

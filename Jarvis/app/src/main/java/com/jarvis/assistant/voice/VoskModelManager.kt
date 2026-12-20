@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -69,7 +70,8 @@ object VoskModelManager {
             val conn = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = true
                 connectTimeout = 15_000
-                readTimeout = 30_000
+                readTimeout = 60_000
+                setRequestProperty("Accept-Encoding", "identity")
             }
 
             try {
@@ -80,14 +82,22 @@ object VoskModelManager {
                 val totalBytes = conn.contentLengthLong
                 var downloaded = 0L
 
-                BufferedInputStream(conn.inputStream).use { input ->
-                    FileOutputStream(zipFile).use { output ->
-                        val buffer = ByteArray(16 * 1024)
+                BufferedInputStream(conn.inputStream, 128 * 1024).use { input ->
+                    BufferedOutputStream(FileOutputStream(zipFile), 128 * 1024).use { output ->
+                        val buffer = ByteArray(128 * 1024)
+                        var lastProgressUpdate = 0L
                         while (true) {
                             val read = input.read(buffer)
                             if (read <= 0) break
                             output.write(buffer, 0, read)
                             downloaded += read
+                            val now = System.nanoTime()
+                            if (now - lastProgressUpdate < 250_000_000L &&
+                                (totalBytes <= 0L || downloaded < totalBytes)
+                            ) {
+                                continue
+                            }
+                            lastProgressUpdate = now
                             val fraction = if (totalBytes > 0L) {
                                 (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
                             } else {

@@ -19,6 +19,8 @@ A production-structured Android personal AI assistant built with **Kotlin**, **J
   - Open any installed app (`open YouTube`, `open WhatsApp`, `open Instagram`, etc.)
   - Deep-link in-app search (`open YouTube and search for Jarvis AI`, `search Chrome for Kotlin Compose`, `search Google for ...`, Spotify, Maps, Play Store)
   - Call contacts by name or alias (`call Dad`, `call Mom`, `call [contact]`) with optional dialer confirmation
+  - Prepare an SMS for review (`text Dad saying I'll be home soon`); Jarvis opens your messaging app and never sends without your confirmation.
+  - Open the camera in video mode (`record video` or `take a video`); tap Record yourself.
   - Live keyless weather via Open-Meteo (`what's the weather`, `weather in Tokyo`) using location or fallback city
   - Timers & alarms (`set a timer for 10 minutes`, `set an alarm for 7:30 am`)
   - Torch / flashlight toggle (`turn on flashlight`, `turn off torch`)
@@ -27,9 +29,9 @@ A production-structured Android personal AI assistant built with **Kotlin**, **J
   - Quick device info (`what time is it`, `what's the date`, `battery level`)
   - Witty assistant personality (`JarvisPersonality`) with local offline Q&A + arithmetic and optional ChatGPT, Grok, or Gemini API integration.
 - **Personalization & easier controls**
-  - Choose Dark, Forest, Neon, Ocean, or Sunset colors in Settings.
+  - Choose Dark, Forest, Neon, Ocean, or Sunset colors and adjust glass opacity in Settings.
   - Adjust sliders with either the slider or accessible +/- buttons; text fields stay visible above the keyboard and save as you type.
-  - Open the selected AI provider's API-key page from Settings, enter the key locally on your device, then select **Save API settings**.
+  - Open the selected AI provider's API-key page from Settings, enter the key locally on your device, then select **Test & Save API settings**. Jarvis confirms the API responds before saving; API errors are shown instead of hidden by a local fallback.
 - **Quick Settings Tile & Boot Auto-Start**
   - Add the **Ask Jarvis** Quick Settings tile to summon Jarvis from anywhere.
   - Automatically resumes after reboot if enabled.

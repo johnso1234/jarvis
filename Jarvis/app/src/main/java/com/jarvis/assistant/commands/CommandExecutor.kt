@@ -77,6 +77,10 @@ class CommandExecutor(private val context: Context) {
                 executeCall(command.query, settings)
             }
 
+            is ParsedCommand.PrepareText -> executePrepareText(command.recipient, command.message)
+
+            is ParsedCommand.RecordVideo -> executeRecordVideo()
+
             is ParsedCommand.Weather -> {
                 if (!settings.enableWeather) {
                     return CommandResult("Weather updates are disabled in Settings.", category = "Weather", succeeded = false)
@@ -168,8 +172,8 @@ class CommandExecutor(private val context: Context) {
             )
 
             is ParsedCommand.Conversation -> {
-                val reply = JarvisPersonality.answerConversation(command.prompt, settings)
-                CommandResult(reply, reply, category = "Chat", succeeded = true)
+                val answer = JarvisPersonality.answerConversation(command.prompt, settings)
+                CommandResult(answer.text, answer.text, category = "Chat", succeeded = answer.succeeded)
             }
         }
     }
@@ -200,6 +204,53 @@ class CommandExecutor(private val context: Context) {
             CommandResult(line, line, category = "Call", succeeded = true, shouldDismissQuickly = true)
         } else {
             CommandResult("I couldn't place a call to ${contact.displayName}.", category = "Call", succeeded = false)
+        }
+    }
+
+    private suspend fun executePrepareText(recipient: String, message: String): CommandResult {
+        val contact = withContext(Dispatchers.IO) { contactsResolver.resolve(recipient) }
+        if (contact == null) {
+            val detail = if (!JarvisPermissions.hasContacts(context)) {
+                "Grant Contacts permission so I can look up $recipient."
+            } else {
+                "I couldn't find $recipient in your contacts."
+            }
+            return CommandResult(detail, category = "Message", succeeded = false)
+        }
+
+        val intent = Intent(
+            Intent.ACTION_SENDTO,
+            Uri.parse("smsto:${Uri.encode(contact.phoneNumber)}")
+        ).apply {
+            putExtra("sms_body", message)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        val opened = runCatching { context.startActivity(intent); true }.getOrDefault(false)
+        return if (opened) {
+            CommandResult(
+                "Opening a message to ${contact.displayName}. Review it and tap Send when you're ready.",
+                category = "Message",
+                succeeded = true,
+                shouldDismissQuickly = true
+            )
+        } else {
+            CommandResult("I couldn't open a messaging app for ${contact.displayName}.", category = "Message", succeeded = false)
+        }
+    }
+
+    private fun executeRecordVideo(): CommandResult {
+        val intent = Intent(MediaStore.INTENT_ACTION_VIDEO_CAMERA)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val opened = runCatching { context.startActivity(intent); true }.getOrDefault(false)
+        return if (opened) {
+            CommandResult(
+                "Opening the camera in video mode. Tap Record when you're ready.",
+                category = "Camera",
+                succeeded = true,
+                shouldDismissQuickly = true
+            )
+        } else {
+            CommandResult("I couldn't open a camera app in video mode.", category = "Camera", succeeded = false)
         }
     }
 

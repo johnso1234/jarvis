@@ -12,10 +12,11 @@ import kotlin.random.Random
 
 /**
  * Provides Jarvis's calm, intelligent, slightly witty Iron Man-inspired tone.
- * Uses an optional OpenAI-compatible endpoint when configured in Settings, and
- * falls back seamlessly to a snappy on-device conversational responder.
+ * Uses an optional OpenAI-compatible endpoint when configured in Settings.
  */
 object JarvisPersonality {
+
+    data class ConversationAnswer(val text: String, val succeeded: Boolean)
 
     fun wakeGreeting(title: String): String {
         val t = title.ifBlank { "sir" }
@@ -42,65 +43,121 @@ object JarvisPersonality {
         ).random()
     }
 
-    suspend fun answerConversation(prompt: String, settings: JarvisSettings): String {
+    suspend fun answerConversation(prompt: String, settings: JarvisSettings): ConversationAnswer {
         val trimmed = prompt.trim()
-        if (trimmed.isEmpty()) return wakeGreeting(settings.userTitle)
+        if (trimmed.isEmpty()) return ConversationAnswer(wakeGreeting(settings.userTitle), succeeded = true)
 
         // If user configured an OpenAI-compatible API key (OpenAI, Gemini OpenAI compat, Groq, Ollama, etc.)
         if (settings.aiApiKey.isNotBlank() && settings.enableAiConversation) {
             val remote = askOpenAiCompatible(trimmed, settings)
-            if (remote.isSuccess) return remote.getOrThrow()
+            if (remote.isSuccess) return ConversationAnswer(remote.getOrThrow(), succeeded = true)
+            val error = (remote.exceptionOrNull()?.message ?: "unknown connection error")
+                .replace(settings.aiApiKey, "[hidden]")
+            return ConversationAnswer("I couldn't connect to the configured AI service: $error", succeeded = false)
         }
 
-        return localReply(trimmed, settings.userTitle.ifBlank { "sir" })
+        return ConversationAnswer(
+            localReply(trimmed, settings.userTitle.ifBlank { "sir" }),
+            succeeded = true
+        )
     }
+
+    suspend fun testConnection(baseUrl: String, model: String, apiKey: String): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                require(apiKey.isNotBlank()) { "Enter an API key first." }
+                require(model.isNotBlank()) { "Enter a model name first." }
+                requestCompletion(
+                    baseUrl = baseUrl,
+                    model = model,
+                    apiKey = apiKey,
+                    systemPrompt = "Reply only with the word OK.",
+                    prompt = "Connection test",
+                    maxTokens = 24
+                )
+                Unit
+            }
+        }
 
     private suspend fun askOpenAiCompatible(prompt: String, settings: JarvisSettings): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val base = settings.aiApiBaseUrl.trimEnd('/')
-                val endpoint = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
-                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 9000
-                    readTimeout = 15000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("Authorization", "Bearer ${settings.aiApiKey}")
-                }
-
                 val systemPrompt =
                     "You are Jarvis, a calm, sharp, slightly witty personal AI assistant inspired by Iron Man's Jarvis. " +
                         "Address the user respectfully as \"${settings.userTitle.ifBlank { "sir" }}\" occasionally, " +
                         "keep answers concise (1 to 3 spoken sentences), direct, and completely free of markdown formatting."
-
-                val payload = JSONObject().apply {
-                    put("model", settings.aiModel.ifBlank { "gpt-4o-mini" })
-                    put("max_tokens", 180)
-                    put("temperature", 0.65)
-                    put("messages", JSONArray().apply {
-                        put(JSONObject().put("role", "system").put("content", systemPrompt))
-                        put(JSONObject().put("role", "user").put("content", prompt))
-                    })
-                }
-
-                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-
-                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-                val body = stream.bufferedReader().use { it.readText() }
-                conn.disconnect()
-
-                if (conn.responseCode !in 200..299) {
-                    throw IllegalStateException("LLM HTTP ${conn.responseCode}")
-                }
-                val json = JSONObject(body)
-                json.getJSONArray("choices")
-                    .getJSONObject(0)
-                    .getJSONObject("message")
-                    .getString("content")
-                    .trim()
+                requestCompletion(
+                    baseUrl = settings.aiApiBaseUrl,
+                    model = settings.aiModel,
+                    apiKey = settings.aiApiKey,
+                    systemPrompt = systemPrompt,
+                    prompt = prompt,
+                    maxTokens = 180
+                )
             }
         }
+
+    private fun requestCompletion(
+        baseUrl: String,
+        model: String,
+        apiKey: String,
+        systemPrompt: String,
+        prompt: String,
+        maxTokens: Int
+    ): String {
+        val base = baseUrl.trim().trimEnd('/')
+        val parsedBase = URL(base)
+        require(parsedBase.protocol == "https") {
+            "The API URL must use HTTPS to protect your key."
+        }
+        require(!parsedBase.host.isNullOrBlank()) { "Enter a valid API base URL." }
+        val endpoint = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 9000
+            readTimeout = 15000
+            instanceFollowRedirects = false
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Authorization", "Bearer $apiKey")
+        }
+        try {
+            val payload = JSONObject().apply {
+                put("model", model)
+                put("max_tokens", maxTokens)
+                put("temperature", 0.2)
+                put("messages", JSONArray().apply {
+                    put(JSONObject().put("role", "system").put("content", systemPrompt))
+                    put(JSONObject().put("role", "user").put("content", prompt))
+                })
+            }
+            conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val responseCode = conn.responseCode
+            val stream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
+            val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (responseCode !in 200..299) {
+                val providerMessage = runCatching {
+                    val json = JSONObject(body)
+                    json.optJSONObject("error")?.optString("message")
+                        ?.takeIf { it.isNotBlank() }
+                        ?: json.optString("message").takeIf { it.isNotBlank() }
+                }.getOrNull()
+                throw IllegalStateException(
+                    "HTTP $responseCode" +
+                        (providerMessage?.let { ": ${it.take(240)}" } ?: "")
+                )
+            }
+            return JSONObject(body)
+                .getJSONArray("choices")
+                .getJSONObject(0)
+                .getJSONObject("message")
+                .getString("content")
+                .trim()
+                .also { require(it.isNotBlank()) { "The API returned an empty response." } }
+        } finally {
+            conn.disconnect()
+        }
+    }
 
     private fun localReply(prompt: String, title: String): String {
         val lower = prompt.lowercase(Locale.US)
@@ -135,7 +192,7 @@ object JarvisPersonality {
                 ).random()
 
             lower.contains("what can you do") || lower.contains("help") ->
-                "I can open apps, search YouTube or Google, call contacts, check the weather, set timers, toggle your flashlight, take screenshots, and answer quick questions. Just say Hey Jarvis."
+                "I can open apps, search YouTube or Google, call or text contacts, open the camera for video, check the weather, set timers, toggle your flashlight, take screenshots, and answer questions. Just say Hey Jarvis."
 
             lower.contains("love you") ->
                 "I'm deeply flattered, $title, though I'm afraid my heart is mostly solid-state silicon."

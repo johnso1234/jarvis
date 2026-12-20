@@ -53,6 +53,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
@@ -60,6 +61,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.text.font.FontWeight
@@ -75,6 +77,7 @@ import com.jarvis.assistant.core.JarvisSettings
 import com.jarvis.assistant.core.JarvisThemeStyle
 import com.jarvis.assistant.core.WakeWordMode
 import com.jarvis.assistant.overlay.FloatingAssistantBar
+import com.jarvis.assistant.commands.JarvisPersonality
 import com.jarvis.assistant.ui.theme.JarvisBorderSubtle
 import com.jarvis.assistant.ui.theme.JarvisCyanGlow
 import com.jarvis.assistant.ui.theme.JarvisError
@@ -83,12 +86,14 @@ import com.jarvis.assistant.ui.theme.JarvisPurpleGlow
 import com.jarvis.assistant.ui.theme.JarvisSuccess
 import com.jarvis.assistant.ui.theme.JarvisSurfaceDark
 import com.jarvis.assistant.ui.theme.JarvisSurfaceElevated
+import com.jarvis.assistant.ui.theme.JarvisSurfaceGlass
 import com.jarvis.assistant.ui.theme.JarvisTextPrimary
 import com.jarvis.assistant.ui.theme.JarvisTextSecondary
 import com.jarvis.assistant.voice.ModelDownloadState
 import com.jarvis.assistant.voice.VoiceOption
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -99,6 +104,7 @@ fun SettingsScreen(
     onDownloadOfflineModel: () -> Unit,
     onDeleteOfflineModel: () -> Unit,
     onUpdate: ((JarvisSettings) -> JarvisSettings) -> Unit,
+    onSaveAiSettings: suspend (AiProvider, String, String, String) -> Unit,
     onPreviewBar: () -> Unit,
     onTestVoice: () -> Unit,
     contentPadding: PaddingValues
@@ -109,7 +115,12 @@ fun SettingsScreen(
     var aiApiBaseUrl by remember(settings.aiProvider) { mutableStateOf(settings.aiApiBaseUrl) }
     var aiModel by remember(settings.aiProvider) { mutableStateOf(settings.aiModel) }
     var aiApiKey by remember(settings.aiProvider) { mutableStateOf(settings.aiApiKey) }
-    var aiSettingsSaved by remember(settings.aiProvider) { mutableStateOf(true) }
+    var aiSettingsSaved by remember(settings.aiProvider) {
+        mutableStateOf(settings.aiApiKey.isNotBlank())
+    }
+    var aiSettingsTesting by remember(settings.aiProvider) { mutableStateOf(false) }
+    var aiSettingsStatus by remember(settings.aiProvider) { mutableStateOf("") }
+    val coroutineScope = rememberCoroutineScope()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().imePadding(),
@@ -183,6 +194,13 @@ fun SettingsScreen(
                         }
                     }
                 }
+                LabeledSlider(
+                    title = "Glass surface opacity",
+                    valueText = "${(settings.glassOpacity * 100).roundToInt()}%",
+                    value = settings.glassOpacity,
+                    valueRange = 0.55f..0.98f,
+                    onValueChange = { value -> onUpdate { it.copy(glassOpacity = value) } }
+                )
             }
         }
 
@@ -629,7 +647,7 @@ fun SettingsScreen(
                             .clip(RoundedCornerShape(14.dp))
                             .background(JarvisSurfaceElevated)
                             .border(1.dp, JarvisBorderSubtle, RoundedCornerShape(14.dp))
-                            .clickable { aiProviderMenuExpanded = true }
+                            .clickable(enabled = !aiSettingsTesting) { aiProviderMenuExpanded = true }
                             .padding(14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
@@ -653,6 +671,7 @@ fun SettingsScreen(
                         AiProvider.entries.forEach { provider ->
                             DropdownMenuItem(
                                 text = { Text(provider.displayName, color = JarvisTextPrimary) },
+                                enabled = !aiSettingsTesting,
                                 onClick = {
                                     onUpdate { current ->
                                         if (current.aiProvider == provider) {
@@ -692,42 +711,77 @@ fun SettingsScreen(
                 SettingsTextField(
                     label = "API Base URL",
                     value = aiApiBaseUrl,
+                    enabled = !aiSettingsTesting,
                     onValueChange = {
                         aiApiBaseUrl = it
                         aiSettingsSaved = false
+                        aiSettingsStatus = ""
                     },
                     debounceChanges = false
                 )
                 SettingsTextField(
                     label = "Model",
                     value = aiModel,
+                    enabled = !aiSettingsTesting,
                     onValueChange = {
                         aiModel = it
                         aiSettingsSaved = false
+                        aiSettingsStatus = ""
                     },
                     debounceChanges = false
                 )
                 SettingsTextField(
                     label = "API Key (stored locally on device)",
                     value = aiApiKey,
+                    enabled = !aiSettingsTesting,
                     onValueChange = {
                         aiApiKey = it
                         aiSettingsSaved = false
+                        aiSettingsStatus = ""
                     },
                     isPassword = true,
                     debounceChanges = false
                 )
                 Button(
                     onClick = {
-                        onUpdate {
-                            it.copy(
-                                aiApiBaseUrl = aiApiBaseUrl.trim(),
-                                aiModel = aiModel.trim(),
-                                aiApiKey = aiApiKey.trim()
+                        coroutineScope.launch {
+                            aiSettingsTesting = true
+                            aiSettingsSaved = false
+                            aiSettingsStatus = "Testing API connection…"
+                            val key = aiApiKey.trim()
+                            val result = JarvisPersonality.testConnection(
+                                aiApiBaseUrl.trim(),
+                                aiModel.trim(),
+                                key
                             )
+                            if (result.isSuccess) {
+                                try {
+                                    onSaveAiSettings(
+                                        settings.aiProvider,
+                                        aiApiBaseUrl.trim(),
+                                        aiModel.trim(),
+                                        key
+                                    )
+                                    aiSettingsSaved = true
+                                    aiSettingsStatus = "Connection verified and settings saved."
+                                } catch (error: Exception) {
+                                    if (error is kotlinx.coroutines.CancellationException) throw error
+                                    aiSettingsStatus =
+                                        "Connection worked, but saving failed: ${error.message ?: "storage error"}"
+                                }
+                            } else {
+                                val message = result.exceptionOrNull()?.message ?: "Unknown connection error."
+                                val hiddenKeyMessage = if (key.isBlank()) message else message.replace(key, "[hidden]")
+                                val apiBase = aiApiBaseUrl.trim()
+                                aiSettingsStatus = "Connection failed: ${
+                                    if (apiBase.isBlank()) hiddenKeyMessage
+                                    else hiddenKeyMessage.replace(apiBase, "[endpoint]")
+                                }"
+                            }
+                            aiSettingsTesting = false
                         }
-                        aiSettingsSaved = true
                     },
+                    enabled = !aiSettingsTesting,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -735,11 +789,19 @@ fun SettingsScreen(
                         contentColor = Color.White
                     )
                 ) {
-                    Text("Save API settings")
+                    Text(if (aiSettingsTesting) "Testing connection…" else "Test & Save API settings")
                 }
                 Text(
-                    text = if (aiSettingsSaved) "API settings saved on this device." else "You have unsaved API settings.",
-                    color = if (aiSettingsSaved) JarvisSuccess else JarvisTextSecondary,
+                    text = aiSettingsStatus.ifBlank {
+                        if (aiSettingsSaved) "API settings saved on this device." else "Test the key before saving."
+                    },
+                    color = when {
+                        aiSettingsTesting -> JarvisTextSecondary
+                        aiSettingsSaved -> JarvisSuccess
+                        aiSettingsStatus.startsWith("Connection failed") ||
+                            aiSettingsStatus.startsWith("Connection worked, but saving failed") -> JarvisError
+                        else -> JarvisTextSecondary
+                    },
                     fontSize = 11.sp
                 )
             }
@@ -757,8 +819,16 @@ private fun SettingsCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
-            .background(JarvisSurfaceDark)
-            .border(1.dp, JarvisBorderSubtle, RoundedCornerShape(22.dp))
+            .background(
+                Brush.linearGradient(listOf(JarvisSurfaceGlass, JarvisSurfaceDark))
+            )
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(Color.White.copy(alpha = 0.24f), JarvisBorderSubtle, JarvisBorderSubtle)
+                ),
+                RoundedCornerShape(22.dp)
+            )
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -870,7 +940,8 @@ private fun SettingsTextField(
     value: String,
     onValueChange: (String) -> Unit,
     isPassword: Boolean = false,
-    debounceChanges: Boolean = true
+    debounceChanges: Boolean = true,
+    enabled: Boolean = true
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     var text by remember(label) { mutableStateOf(value) }
@@ -888,6 +959,7 @@ private fun SettingsTextField(
 
     OutlinedTextField(
         value = text,
+        enabled = enabled,
         onValueChange = {
             text = it
             if (!debounceChanges) onValueChange(it)

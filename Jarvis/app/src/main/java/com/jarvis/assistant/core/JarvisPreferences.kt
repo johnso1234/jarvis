@@ -77,6 +77,7 @@ data class JarvisSettings(
     val floatingBarStyle: FloatingBarStyle = FloatingBarStyle.ARC_GLOW,
     val barDismissTimeoutSec: Int = 6,
     val glowIntensity: Float = 0.85f,
+    val glassOpacity: Float = 0.88f,
     val speechFeedbackEnabled: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
     val confirmBeforeCalling: Boolean = false,
@@ -108,6 +109,7 @@ class JarvisPreferences(private val context: Context) {
         val FLOATING_BAR_STYLE = stringPreferencesKey("floating_bar_style")
         val BAR_DISMISS_TIMEOUT = intPreferencesKey("bar_dismiss_timeout_sec")
         val GLOW_INTENSITY = floatPreferencesKey("glow_intensity")
+        val GLASS_OPACITY = floatPreferencesKey("glass_opacity")
         val SPEECH_FEEDBACK = booleanPreferencesKey("speech_feedback_enabled")
         val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback_enabled")
         val CONFIRM_BEFORE_CALL = booleanPreferencesKey("confirm_before_calling")
@@ -146,6 +148,7 @@ class JarvisPreferences(private val context: Context) {
             }.getOrDefault(FloatingBarStyle.ARC_GLOW),
             barDismissTimeoutSec = (prefs[Keys.BAR_DISMISS_TIMEOUT] ?: 6).coerceIn(3, 20),
             glowIntensity = (prefs[Keys.GLOW_INTENSITY] ?: 0.85f).coerceIn(0.25f, 1.0f),
+            glassOpacity = (prefs[Keys.GLASS_OPACITY] ?: 0.88f).coerceIn(0.55f, 0.98f),
             speechFeedbackEnabled = prefs[Keys.SPEECH_FEEDBACK] ?: true,
             hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK] ?: true,
             confirmBeforeCalling = prefs[Keys.CONFIRM_BEFORE_CALL] ?: false,
@@ -187,6 +190,7 @@ class JarvisPreferences(private val context: Context) {
                 }.getOrDefault(FloatingBarStyle.ARC_GLOW),
                 barDismissTimeoutSec = prefs[Keys.BAR_DISMISS_TIMEOUT] ?: 6,
                 glowIntensity = prefs[Keys.GLOW_INTENSITY] ?: 0.85f,
+                glassOpacity = prefs[Keys.GLASS_OPACITY] ?: 0.88f,
                 speechFeedbackEnabled = prefs[Keys.SPEECH_FEEDBACK] ?: true,
                 hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK] ?: true,
                 confirmBeforeCalling = prefs[Keys.CONFIRM_BEFORE_CALL] ?: false,
@@ -216,6 +220,7 @@ class JarvisPreferences(private val context: Context) {
             prefs[Keys.FLOATING_BAR_STYLE] = next.floatingBarStyle.name
             prefs[Keys.BAR_DISMISS_TIMEOUT] = next.barDismissTimeoutSec.coerceIn(3, 20)
             prefs[Keys.GLOW_INTENSITY] = next.glowIntensity.coerceIn(0.25f, 1.0f)
+            prefs[Keys.GLASS_OPACITY] = next.glassOpacity.coerceIn(0.55f, 0.98f)
             prefs[Keys.SPEECH_FEEDBACK] = next.speechFeedbackEnabled
             prefs[Keys.HAPTIC_FEEDBACK] = next.hapticFeedbackEnabled
             prefs[Keys.CONFIRM_BEFORE_CALL] = next.confirmBeforeCalling

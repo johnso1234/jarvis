@@ -13,6 +13,8 @@ sealed interface ParsedCommand {
     data class SearchInApp(val appName: String, val query: String) : ParsedCommand
     data class WebSearch(val query: String) : ParsedCommand
     data class CallContact(val query: String) : ParsedCommand
+    data class PrepareText(val recipient: String, val message: String) : ParsedCommand
+    data object RecordVideo : ParsedCommand
     data class Weather(val city: String?) : ParsedCommand
     data class SetTimer(val durationSeconds: Int, val label: String) : ParsedCommand
     data class SetAlarm(val hour24: Int, val minute: Int, val label: String) : ParsedCommand

@@ -6,7 +6,7 @@ on:
       tag_name:
         description: Release tag
         required: true
-        default: v1.0.0
+        default: v1.0.3
         type: string
 
 permissions:
@@ -41,17 +41,21 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
+      - name: Build ABI-specific and universal APKs
         run: |
           cd Jarvis
           gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../Jarvis-debug.apk
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk ../Jarvis-arm64.apk
+          cp app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk ../Jarvis-armv7.apk
+          cp app/build/outputs/apk/debug/app-x86_64-debug.apk ../Jarvis-x86_64.apk
+          cp app/build/outputs/apk/debug/app-x86-debug.apk ../Jarvis-x86.apk
+          cp app/build/outputs/apk/debug/app-universal-debug.apk ../Jarvis-universal.apk
 
-      - name: Upload APK for release job
+      - name: Upload APKs for release job
         uses: actions/upload-artifact@v4
         with:
-          name: Jarvis-debug-apk
-          path: Jarvis-debug.apk
+          name: Jarvis-apks
+          path: Jarvis-*.apk
           if-no-files-found: error
 
   release:
@@ -67,14 +71,19 @@ jobs:
       - name: Download APK
         uses: actions/download-artifact@v4
         with:
-          name: Jarvis-debug-apk
+          name: Jarvis-apks
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag_name }}
         run: |
-          gh release create "$RELEASE_TAG" Jarvis-debug.apk \
+          gh release create "$RELEASE_TAG" \
+            Jarvis-arm64.apk \
+            Jarvis-armv7.apk \
+            Jarvis-x86_64.apk \
+            Jarvis-x86.apk \
+            Jarvis-universal.apk \
             --title "Jarvis $RELEASE_TAG" \
             --generate-notes \
             --target "$GITHUB_SHA"

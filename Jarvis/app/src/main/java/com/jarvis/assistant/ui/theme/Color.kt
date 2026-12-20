@@ -47,11 +47,14 @@ val JarvisDefaultPalette = JarvisPalette(
 )
 
 val LocalJarvisPalette = staticCompositionLocalOf { JarvisDefaultPalette }
+val LocalJarvisGlassOpacity = androidx.compose.runtime.staticCompositionLocalOf { 0.88f }
 
 val JarvisVoid: Color @Composable get() = LocalJarvisPalette.current.void
-val JarvisSurfaceDark: Color @Composable get() = LocalJarvisPalette.current.surfaceDark
+val JarvisSurfaceDark: Color @Composable get() =
+    LocalJarvisPalette.current.surfaceDark.copy(alpha = LocalJarvisGlassOpacity.current)
 val JarvisSurfaceElevated: Color @Composable get() = LocalJarvisPalette.current.surfaceElevated
-val JarvisSurfaceGlass: Color @Composable get() = LocalJarvisPalette.current.surfaceGlass
+val JarvisSurfaceGlass: Color @Composable get() =
+    LocalJarvisPalette.current.surfaceGlass.copy(alpha = LocalJarvisGlassOpacity.current)
 val JarvisPurpleDeep: Color @Composable get() = LocalJarvisPalette.current.purpleDeep
 val JarvisPurple: Color @Composable get() = LocalJarvisPalette.current.purple
 val JarvisPurpleGlow: Color @Composable get() = LocalJarvisPalette.current.purpleGlow

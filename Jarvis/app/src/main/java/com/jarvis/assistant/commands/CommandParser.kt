@@ -58,6 +58,26 @@ object CommandParser {
                 if (query.isNotEmpty()) return ParsedCommand.WebSearch(query)
             }
 
+        // Prepare a text message for the user to review and send.
+        Regex(
+            "^(?:text|message|send\\s+(?:a\\s+)?text\\s+to|send\\s+(?:a\\s+)?message\\s+to)\\s+(.+?)\\s+(?:saying|that\\s+says|with\\s+(?:the\\s+)?message)\\s+(.+)$",
+            RegexOption.IGNORE_CASE
+        ).find(cleaned)?.let { match ->
+            val recipient = match.groupValues[1].trim()
+            val message = match.groupValues[2].trim()
+            if (recipient.isNotEmpty() && message.isNotEmpty()) {
+                return ParsedCommand.PrepareText(recipient, message)
+            }
+        }
+
+        if (lower in setOf(
+                "record video", "record a video", "take video", "take a video",
+                "open video camera", "start video", "start video recording", "start recording video"
+            )
+        ) {
+            return ParsedCommand.RecordVideo
+        }
+
         // Calls
         Regex("^(?:call|phone|dial|ring)(?:\\s+up)?\\s+(.+)$", RegexOption.IGNORE_CASE)
             .find(cleaned)?.let { match ->

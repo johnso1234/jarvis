@@ -52,6 +52,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jarvis.assistant.JarvisApplication
+import com.jarvis.assistant.core.AiProvider
 import com.jarvis.assistant.core.JarvisPermissions
 import com.jarvis.assistant.core.JarvisSettings
 import com.jarvis.assistant.core.JarvisState
@@ -93,7 +94,7 @@ class MainActivity : ComponentActivity() {
             val settings by app.preferences.settingsFlow.collectAsStateWithLifecycle(
                 initialValue = JarvisSettings()
             )
-            JarvisTheme(style = settings.themeStyle) {
+            JarvisTheme(style = settings.themeStyle, glassOpacity = settings.glassOpacity) {
                 val scope = rememberCoroutineScope()
                 val runtime by JarvisState.state.collectAsStateWithLifecycle()
                 val voices by previewSpeaker.availableVoices.collectAsStateWithLifecycle()
@@ -268,6 +269,16 @@ class MainActivity : ComponentActivity() {
                                 onDeleteOfflineModel = deleteOfflineModel,
                                 onUpdate = { transform ->
                                     scope.launch { app.preferences.update(transform) }
+                                },
+                                onSaveAiSettings = { provider, baseUrl, model, apiKey ->
+                                    app.preferences.update {
+                                        it.copy(
+                                            aiProvider = provider,
+                                            aiApiBaseUrl = baseUrl,
+                                            aiModel = model,
+                                            aiApiKey = apiKey
+                                        )
+                                    }
                                 },
                                 onPreviewBar = {
                                     if (!JarvisPermissions.hasOverlay(this@MainActivity)) {
