@@ -32,7 +32,7 @@ A production-structured Android personal AI assistant built with **Kotlin**, **J
 - **Personalization & easier controls**
   - Choose Dark, Forest, Neon, Ocean, or Sunset colors and adjust glass opacity in Settings.
   - Adjust sliders with either the slider or accessible +/- buttons; text fields stay visible above the keyboard and save as you type.
-  - Open the selected AI provider's API-key page from Settings, enter the key locally on your device, then select **Test & Save API settings**. Jarvis confirms the API responds before saving; API errors include useful hints instead of being hidden by a local fallback. Use **Restore provider defaults** to recover from an invalid model or endpoint.
+  - Open the selected AI provider's API-key page from Settings, enter the key locally on your device, then select **Test & Save API settings**. Gemini uses Google's native `generateContent` API; OpenAI and Grok use Chat Completions. Jarvis confirms the API responds before saving, shows staged timeout details, and gives recovery hints for common HTTP errors. Use **Restore provider defaults** to recover from an invalid model or endpoint.
 - **Quick Settings Tile & Boot Auto-Start**
   - Add the **Ask Jarvis** Quick Settings tile to summon Jarvis from anywhere.
   - Automatically resumes after reboot if enabled.

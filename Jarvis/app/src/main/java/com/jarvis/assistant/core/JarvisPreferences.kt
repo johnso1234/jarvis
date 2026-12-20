@@ -61,7 +61,7 @@ enum class AiProvider(
     ),
     GEMINI(
         "Gemini",
-        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "https://generativelanguage.googleapis.com/v1beta",
         "gemini-2.5-flash",
         "https://aistudio.google.com/apikey"
     )
@@ -130,7 +130,7 @@ class JarvisPreferences(private val context: Context) {
     }
 
     val settingsFlow: Flow<JarvisSettings> = context.jarvisDataStore.data.map { prefs ->
-        JarvisSettings(
+        normalizeLegacyGeminiSettings(JarvisSettings(
             themeStyle = runCatching {
                 JarvisThemeStyle.valueOf(prefs[Keys.THEME_STYLE] ?: JarvisThemeStyle.DARK.name)
             }.getOrDefault(JarvisThemeStyle.DARK),
@@ -162,17 +162,18 @@ class JarvisPreferences(private val context: Context) {
             enableAiConversation = prefs[Keys.ENABLE_AI_CONVERSATION] ?: true,
             weatherCityFallback = prefs[Keys.WEATHER_CITY_FALLBACK] ?: "London",
             userTitle = prefs[Keys.USER_TITLE] ?: "sir",
-            aiApiBaseUrl = prefs[Keys.AI_API_BASE_URL] ?: "https://api.openai.com/v1",
+            aiApiBaseUrl = prefs[Keys.AI_API_BASE_URL]
+                ?: AiProvider.CHATGPT.baseUrl,
             aiApiKey = prefs[Keys.AI_API_KEY] ?: "",
-            aiModel = prefs[Keys.AI_MODEL] ?: "gpt-4o-mini",
+            aiModel = prefs[Keys.AI_MODEL] ?: AiProvider.CHATGPT.defaultModel,
             customWakeAliases = prefs[Keys.CUSTOM_WAKE_ALIASES]
                 ?: "hey jarvis"
-        )
+        ))
     }
 
     suspend fun update(transform: (JarvisSettings) -> JarvisSettings) {
         context.jarvisDataStore.edit { prefs ->
-            val current = JarvisSettings(
+            val current = normalizeLegacyGeminiSettings(JarvisSettings(
                 themeStyle = runCatching {
                     JarvisThemeStyle.valueOf(prefs[Keys.THEME_STYLE] ?: JarvisThemeStyle.DARK.name)
                 }.getOrDefault(JarvisThemeStyle.DARK),
@@ -204,12 +205,13 @@ class JarvisPreferences(private val context: Context) {
                 enableAiConversation = prefs[Keys.ENABLE_AI_CONVERSATION] ?: true,
                 weatherCityFallback = prefs[Keys.WEATHER_CITY_FALLBACK] ?: "London",
                 userTitle = prefs[Keys.USER_TITLE] ?: "sir",
-                aiApiBaseUrl = prefs[Keys.AI_API_BASE_URL] ?: "https://api.openai.com/v1",
+                aiApiBaseUrl = prefs[Keys.AI_API_BASE_URL]
+                    ?: AiProvider.CHATGPT.baseUrl,
                 aiApiKey = prefs[Keys.AI_API_KEY] ?: "",
-                aiModel = prefs[Keys.AI_MODEL] ?: "gpt-4o-mini",
+                aiModel = prefs[Keys.AI_MODEL] ?: AiProvider.CHATGPT.defaultModel,
                 customWakeAliases = prefs[Keys.CUSTOM_WAKE_ALIASES]
                     ?: "hey jarvis"
-            )
+            ))
             val next = transform(current)
             prefs[Keys.THEME_STYLE] = next.themeStyle.name
             prefs[Keys.AI_PROVIDER] = next.aiProvider.name
@@ -239,5 +241,22 @@ class JarvisPreferences(private val context: Context) {
             prefs[Keys.AI_MODEL] = next.aiModel.trim()
             prefs[Keys.CUSTOM_WAKE_ALIASES] = next.customWakeAliases.trim()
         }
+    }
+
+    private fun normalizeLegacyGeminiSettings(settings: JarvisSettings): JarvisSettings {
+        if (settings.aiProvider != AiProvider.GEMINI) return settings
+
+        val oldGeminiBaseUrl = "https://generativelanguage.googleapis.com/v1beta/openai"
+        val baseUrl = if (settings.aiApiBaseUrl.trimEnd('/') == oldGeminiBaseUrl) {
+            AiProvider.GEMINI.baseUrl
+        } else {
+            settings.aiApiBaseUrl
+        }
+        val model = if (settings.aiModel.equals("gemini-3.8-flash", ignoreCase = true)) {
+            AiProvider.GEMINI.defaultModel
+        } else {
+            settings.aiModel
+        }
+        return settings.copy(aiApiBaseUrl = baseUrl, aiModel = model)
     }
 }

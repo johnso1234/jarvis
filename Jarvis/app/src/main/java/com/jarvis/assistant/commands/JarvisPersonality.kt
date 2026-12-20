@@ -1,6 +1,7 @@
 package com.jarvis.assistant.commands
 
 import com.jarvis.assistant.core.JarvisSettings
+import com.jarvis.assistant.core.AiProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -68,18 +69,24 @@ object JarvisPersonality {
         )
     }
 
-    suspend fun testConnection(baseUrl: String, model: String, apiKey: String): Result<Unit> =
+    suspend fun testConnection(
+        provider: AiProvider,
+        baseUrl: String,
+        model: String,
+        apiKey: String
+    ): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
                 require(apiKey.isNotBlank()) { "Enter an API key first." }
                 require(model.isNotBlank()) { "Enter a model name first." }
                 requestCompletion(
+                    provider = provider,
                     baseUrl = baseUrl,
                     model = model,
                     apiKey = apiKey,
                     systemPrompt = "Reply only with the word OK.",
                     prompt = "Connection test",
-                    maxTokens = 24
+                    maxTokens = 128
                 )
                 Result.success(Unit)
             } catch (error: CancellationException) {
@@ -98,6 +105,7 @@ object JarvisPersonality {
                         "keep answers concise (1 to 3 spoken sentences), direct, and completely free of markdown formatting."
                 Result.success(
                     requestCompletion(
+                        provider = settings.aiProvider,
                         baseUrl = settings.aiApiBaseUrl,
                         model = settings.aiModel,
                         apiKey = settings.aiApiKey,
@@ -115,7 +123,7 @@ object JarvisPersonality {
 
     private fun userFacingApiError(error: Exception): String = when (error) {
         is SocketTimeoutException ->
-            "The API took too long to respond. Check your connection, then try again."
+            error.message ?: "The API timed out. Check your connection, then try again."
         is UnknownHostException ->
             "Jarvis couldn't reach the API host. Check your internet connection and API Base URL."
         is SSLException, is CertPathValidatorException ->
@@ -124,7 +132,7 @@ object JarvisPersonality {
             val message = error.message ?: "Unknown API error."
             when {
                 message.startsWith("HTTP 400") ->
-                    "$message. Check that the selected model supports chat completions."
+                    "$message. Check the API request format and selected model."
                 message.startsWith("HTTP 401") ->
                     "$message. Check that the API key is correct and active."
                 message.startsWith("HTTP 403") ->
@@ -139,6 +147,7 @@ object JarvisPersonality {
     }
 
     private fun requestCompletion(
+        provider: AiProvider,
         baseUrl: String,
         model: String,
         apiKey: String,
@@ -152,7 +161,24 @@ object JarvisPersonality {
             "The API URL must use HTTPS to protect your key."
         }
         require(!parsedBase.host.isNullOrBlank()) { "Enter a valid API base URL." }
-        val endpoint = if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+        val isGemini = provider == AiProvider.GEMINI
+        val normalizedBase = if (isGemini && base.endsWith("/openai")) {
+            base.removeSuffix("/openai")
+        } else {
+            base
+        }
+        val endpoint = if (isGemini) {
+            val modelPath = model.trim()
+            require(Regex("^[A-Za-z0-9._-]+$").matches(modelPath)) {
+                "Enter a valid Gemini model name, such as gemini-2.5-flash."
+            }
+            "$normalizedBase/models/$modelPath:generateContent"
+        } else if (normalizedBase.endsWith("/chat/completions")) {
+            normalizedBase
+        } else {
+            "$normalizedBase/chat/completions"
+        }
+        var requestStage = "connecting to the provider"
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 20_000
@@ -160,21 +186,45 @@ object JarvisPersonality {
             instanceFollowRedirects = false
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("Authorization", "Bearer $apiKey")
+            if (isGemini) {
+                setRequestProperty("x-goog-api-key", apiKey)
+            } else {
+                setRequestProperty("Authorization", "Bearer $apiKey")
+            }
         }
         try {
-            val payload = JSONObject().apply {
-                put("model", model)
-                put("max_tokens", maxTokens)
-                put("temperature", 0.2)
-                put("messages", JSONArray().apply {
-                    put(JSONObject().put("role", "system").put("content", systemPrompt))
-                    put(JSONObject().put("role", "user").put("content", prompt))
-                })
+            val payload = if (isGemini) {
+                JSONObject().apply {
+                    put("systemInstruction", JSONObject().put("parts", JSONArray().put(
+                        JSONObject().put("text", systemPrompt)
+                    )))
+                    put("contents", JSONArray().put(
+                        JSONObject()
+                            .put("role", "user")
+                            .put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                    ))
+                    put("generationConfig", JSONObject().apply {
+                        put("maxOutputTokens", maxTokens)
+                        put("temperature", 0.2)
+                    })
+                }
+            } else {
+                JSONObject().apply {
+                    put("model", model)
+                    put("max_tokens", maxTokens)
+                    put("temperature", 0.2)
+                    put("messages", JSONArray().apply {
+                        put(JSONObject().put("role", "system").put("content", systemPrompt))
+                        put(JSONObject().put("role", "user").put("content", prompt))
+                    })
+                }
             }
+            requestStage = "sending the request"
             conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            requestStage = "waiting for the provider response"
             val responseCode = conn.responseCode
             val stream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
+            requestStage = "reading the provider response"
             val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (responseCode !in 200..299) {
                 val providerMessage = runCatching {
@@ -188,13 +238,31 @@ object JarvisPersonality {
                         (providerMessage?.let { ": ${it.take(240)}" } ?: "")
                 )
             }
-            return JSONObject(body)
-                .getJSONArray("choices")
-                .getJSONObject(0)
-                .getJSONObject("message")
-                .getString("content")
-                .trim()
-                .also { require(it.isNotBlank()) { "The API returned an empty response." } }
+            val json = JSONObject(body)
+            val answer = if (isGemini) {
+                json.getJSONArray("candidates")
+                    .getJSONObject(0)
+                    .getJSONObject("content")
+                    .getJSONArray("parts")
+                    .let { parts ->
+                        (0 until parts.length()).mapNotNull { index ->
+                            parts.getJSONObject(index).optString("text").takeIf(String::isNotBlank)
+                        }.joinToString(" ")
+                    }
+            } else {
+                json.getJSONArray("choices")
+                    .getJSONObject(0)
+                    .getJSONObject("message")
+                    .getString("content")
+                    .trim()
+            }
+            return answer.also {
+                require(it.isNotBlank()) { "The API returned an empty response." }
+            }
+        } catch (error: SocketTimeoutException) {
+            throw SocketTimeoutException(
+                "Timed out while $requestStage. Check your internet connection and try again."
+            ).also { it.initCause(error) }
         } finally {
             conn.disconnect()
         }

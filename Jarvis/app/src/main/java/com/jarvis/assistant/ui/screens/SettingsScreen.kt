@@ -769,6 +769,7 @@ fun SettingsScreen(
                             aiSettingsStatus = "Testing API connection…"
                             val key = aiApiKey.trim()
                             val result = JarvisPersonality.testConnection(
+                                settings.aiProvider,
                                 aiApiBaseUrl.trim(),
                                 aiModel.trim(),
                                 key
