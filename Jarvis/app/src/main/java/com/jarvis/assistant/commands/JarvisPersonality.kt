@@ -26,14 +26,7 @@ object JarvisPersonality {
 
     fun wakeGreeting(title: String): String {
         val t = title.ifBlank { "sir" }
-        val lines = listOf(
-            "Yes, $t?",
-            "At your service, $t.",
-            "Online and listening.",
-            "How may I assist, $t?",
-            "Listening, $t."
-        )
-        return lines[Random.nextInt(lines.size)]
+        return "Yes, $t?"
     }
 
     fun openingApp(appLabel: String): String = "Opening $appLabel…"

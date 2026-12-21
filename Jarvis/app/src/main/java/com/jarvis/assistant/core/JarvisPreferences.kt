@@ -62,12 +62,20 @@ enum class AiProvider(
     GEMINI(
         "Gemini",
         "https://generativelanguage.googleapis.com/v1beta",
-        "gemini-2.5-flash",
+        "gemini-3.5-flash-lite",
         "https://aistudio.google.com/apikey"
     )
 }
 
+enum class AccountMode {
+    GOOGLE,
+    GUEST
+}
+
 data class JarvisSettings(
+    val onboardingComplete: Boolean = false,
+    val accountMode: AccountMode = AccountMode.GUEST,
+    val googleAccountEmail: String = "",
     val themeStyle: JarvisThemeStyle = JarvisThemeStyle.DARK,
     val aiProvider: AiProvider = AiProvider.CHATGPT,
     val wakeWordEnabled: Boolean = true,
@@ -75,10 +83,12 @@ data class JarvisSettings(
     val wakeWordMode: WakeWordMode = WakeWordMode.BATTERY_SAVER_VAD,
     val startOnBoot: Boolean = true,
     val floatingBarStyle: FloatingBarStyle = FloatingBarStyle.ARC_GLOW,
+    val expandedChatHeightFraction: Float = 0.5f,
     val barDismissTimeoutSec: Int = 6,
     val glowIntensity: Float = 0.85f,
     val glassOpacity: Float = 0.88f,
     val speechFeedbackEnabled: Boolean = true,
+    val instantWakeGreeting: Boolean = true,
     val hapticFeedbackEnabled: Boolean = true,
     val confirmBeforeCalling: Boolean = false,
     val selectedVoiceName: String = "",
@@ -100,6 +110,9 @@ data class JarvisSettings(
 class JarvisPreferences(private val context: Context) {
 
     private object Keys {
+        val ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
+        val ACCOUNT_MODE = stringPreferencesKey("account_mode")
+        val GOOGLE_ACCOUNT_EMAIL = stringPreferencesKey("google_account_email")
         val WAKE_WORD_ENABLED = booleanPreferencesKey("wake_word_enabled")
         val THEME_STYLE = stringPreferencesKey("theme_style")
         val AI_PROVIDER = stringPreferencesKey("ai_provider")
@@ -107,10 +120,12 @@ class JarvisPreferences(private val context: Context) {
         val WAKE_WORD_MODE = stringPreferencesKey("wake_word_mode")
         val START_ON_BOOT = booleanPreferencesKey("start_on_boot")
         val FLOATING_BAR_STYLE = stringPreferencesKey("floating_bar_style")
+        val EXPANDED_CHAT_HEIGHT = floatPreferencesKey("expanded_chat_height_fraction")
         val BAR_DISMISS_TIMEOUT = intPreferencesKey("bar_dismiss_timeout_sec")
         val GLOW_INTENSITY = floatPreferencesKey("glow_intensity")
         val GLASS_OPACITY = floatPreferencesKey("glass_opacity")
         val SPEECH_FEEDBACK = booleanPreferencesKey("speech_feedback_enabled")
+        val INSTANT_WAKE_GREETING = booleanPreferencesKey("instant_wake_greeting")
         val HAPTIC_FEEDBACK = booleanPreferencesKey("haptic_feedback_enabled")
         val CONFIRM_BEFORE_CALL = booleanPreferencesKey("confirm_before_calling")
         val SELECTED_VOICE = stringPreferencesKey("selected_voice_name")
@@ -131,6 +146,11 @@ class JarvisPreferences(private val context: Context) {
 
     val settingsFlow: Flow<JarvisSettings> = context.jarvisDataStore.data.map { prefs ->
         normalizeLegacyGeminiSettings(JarvisSettings(
+            onboardingComplete = prefs[Keys.ONBOARDING_COMPLETE] ?: false,
+            accountMode = runCatching {
+                AccountMode.valueOf(prefs[Keys.ACCOUNT_MODE] ?: AccountMode.GUEST.name)
+            }.getOrDefault(AccountMode.GUEST),
+            googleAccountEmail = prefs[Keys.GOOGLE_ACCOUNT_EMAIL] ?: "",
             themeStyle = runCatching {
                 JarvisThemeStyle.valueOf(prefs[Keys.THEME_STYLE] ?: JarvisThemeStyle.DARK.name)
             }.getOrDefault(JarvisThemeStyle.DARK),
@@ -146,10 +166,12 @@ class JarvisPreferences(private val context: Context) {
             floatingBarStyle = runCatching {
                 FloatingBarStyle.valueOf(prefs[Keys.FLOATING_BAR_STYLE] ?: FloatingBarStyle.ARC_GLOW.name)
             }.getOrDefault(FloatingBarStyle.ARC_GLOW),
+            expandedChatHeightFraction = (prefs[Keys.EXPANDED_CHAT_HEIGHT] ?: 0.5f).coerceIn(0.35f, 0.75f),
             barDismissTimeoutSec = (prefs[Keys.BAR_DISMISS_TIMEOUT] ?: 6).coerceIn(3, 20),
             glowIntensity = (prefs[Keys.GLOW_INTENSITY] ?: 0.85f).coerceIn(0.25f, 1.0f),
             glassOpacity = (prefs[Keys.GLASS_OPACITY] ?: 0.88f).coerceIn(0.55f, 0.98f),
             speechFeedbackEnabled = prefs[Keys.SPEECH_FEEDBACK] ?: true,
+            instantWakeGreeting = prefs[Keys.INSTANT_WAKE_GREETING] ?: true,
             hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK] ?: true,
             confirmBeforeCalling = prefs[Keys.CONFIRM_BEFORE_CALL] ?: false,
             selectedVoiceName = prefs[Keys.SELECTED_VOICE] ?: "",
@@ -174,6 +196,11 @@ class JarvisPreferences(private val context: Context) {
     suspend fun update(transform: (JarvisSettings) -> JarvisSettings) {
         context.jarvisDataStore.edit { prefs ->
             val current = normalizeLegacyGeminiSettings(JarvisSettings(
+                onboardingComplete = prefs[Keys.ONBOARDING_COMPLETE] ?: false,
+                accountMode = runCatching {
+                    AccountMode.valueOf(prefs[Keys.ACCOUNT_MODE] ?: AccountMode.GUEST.name)
+                }.getOrDefault(AccountMode.GUEST),
+                googleAccountEmail = prefs[Keys.GOOGLE_ACCOUNT_EMAIL] ?: "",
                 themeStyle = runCatching {
                     JarvisThemeStyle.valueOf(prefs[Keys.THEME_STYLE] ?: JarvisThemeStyle.DARK.name)
                 }.getOrDefault(JarvisThemeStyle.DARK),
@@ -189,10 +216,12 @@ class JarvisPreferences(private val context: Context) {
                 floatingBarStyle = runCatching {
                     FloatingBarStyle.valueOf(prefs[Keys.FLOATING_BAR_STYLE] ?: FloatingBarStyle.ARC_GLOW.name)
                 }.getOrDefault(FloatingBarStyle.ARC_GLOW),
+                expandedChatHeightFraction = prefs[Keys.EXPANDED_CHAT_HEIGHT] ?: 0.5f,
                 barDismissTimeoutSec = prefs[Keys.BAR_DISMISS_TIMEOUT] ?: 6,
                 glowIntensity = prefs[Keys.GLOW_INTENSITY] ?: 0.85f,
                 glassOpacity = prefs[Keys.GLASS_OPACITY] ?: 0.88f,
                 speechFeedbackEnabled = prefs[Keys.SPEECH_FEEDBACK] ?: true,
+                instantWakeGreeting = prefs[Keys.INSTANT_WAKE_GREETING] ?: true,
                 hapticFeedbackEnabled = prefs[Keys.HAPTIC_FEEDBACK] ?: true,
                 confirmBeforeCalling = prefs[Keys.CONFIRM_BEFORE_CALL] ?: false,
                 selectedVoiceName = prefs[Keys.SELECTED_VOICE] ?: "",
@@ -213,6 +242,9 @@ class JarvisPreferences(private val context: Context) {
                     ?: "hey jarvis"
             ))
             val next = transform(current)
+            prefs[Keys.ONBOARDING_COMPLETE] = next.onboardingComplete
+            prefs[Keys.ACCOUNT_MODE] = next.accountMode.name
+            prefs[Keys.GOOGLE_ACCOUNT_EMAIL] = next.googleAccountEmail.trim()
             prefs[Keys.THEME_STYLE] = next.themeStyle.name
             prefs[Keys.AI_PROVIDER] = next.aiProvider.name
             prefs[Keys.WAKE_WORD_ENABLED] = next.wakeWordEnabled
@@ -220,10 +252,12 @@ class JarvisPreferences(private val context: Context) {
             prefs[Keys.WAKE_WORD_MODE] = next.wakeWordMode.name
             prefs[Keys.START_ON_BOOT] = next.startOnBoot
             prefs[Keys.FLOATING_BAR_STYLE] = next.floatingBarStyle.name
+            prefs[Keys.EXPANDED_CHAT_HEIGHT] = next.expandedChatHeightFraction.coerceIn(0.35f, 0.75f)
             prefs[Keys.BAR_DISMISS_TIMEOUT] = next.barDismissTimeoutSec.coerceIn(3, 20)
             prefs[Keys.GLOW_INTENSITY] = next.glowIntensity.coerceIn(0.25f, 1.0f)
             prefs[Keys.GLASS_OPACITY] = next.glassOpacity.coerceIn(0.55f, 0.98f)
             prefs[Keys.SPEECH_FEEDBACK] = next.speechFeedbackEnabled
+            prefs[Keys.INSTANT_WAKE_GREETING] = next.instantWakeGreeting
             prefs[Keys.HAPTIC_FEEDBACK] = next.hapticFeedbackEnabled
             prefs[Keys.CONFIRM_BEFORE_CALL] = next.confirmBeforeCalling
             prefs[Keys.SELECTED_VOICE] = next.selectedVoiceName
@@ -252,7 +286,9 @@ class JarvisPreferences(private val context: Context) {
         } else {
             settings.aiApiBaseUrl
         }
-        val model = if (settings.aiModel.equals("gemini-3.8-flash", ignoreCase = true)) {
+        val model = if (settings.aiModel.equals("gemini-3.8-flash", ignoreCase = true) ||
+            settings.aiModel.equals("gemini-2.5-flash", ignoreCase = true)
+        ) {
             AiProvider.GEMINI.defaultModel
         } else {
             settings.aiModel

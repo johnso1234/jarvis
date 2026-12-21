@@ -16,6 +16,9 @@ A production-structured Android personal AI assistant built with **Kotlin**, **J
   - Layered translucent gradients, ambient color reflections, and thin specular edge highlights create a more tactile liquid-glass look without costly live blur.
   - Three selectable styles in Settings: **Arc Glow**, **Minimal Pill**, and **Reactor Pulse**.
   - Reactive live audio waveform, purple/electric-blue neon aura, swipe-down to dismiss, tap to re-listen, and configurable auto-dismiss timeout.
+  - Swipe up or tap the chat control to open a half-screen, editable chat panel over the current app. Adjust panel height in Settings.
+- **First-run setup**
+  - Choose Google sign-in or continue without an account, then select a theme. Google sign-in uses Credential Manager and requires a Google OAuth Web client ID configured at build time.
 - **Natural Language Commands & System Control**
   - Open any installed app (`open YouTube`, `open WhatsApp`, `open Instagram`, etc.)
   - Deep-link in-app search (`open YouTube and search for Jarvis AI`, `search Chrome for Kotlin Compose`, `search Google for ...`, Spotify, Maps, Play Store)
@@ -31,8 +34,9 @@ A production-structured Android personal AI assistant built with **Kotlin**, **J
   - Witty assistant personality (`JarvisPersonality`) with local offline Q&A + arithmetic and optional ChatGPT, Grok, or Gemini API integration.
 - **Personalization & easier controls**
   - Choose Dark, Forest, Neon, Ocean, or Sunset colors and adjust glass opacity in Settings.
+  - Customize the expanded chat height, floating-bar style and glow, speech voice/rate/pitch, and instant wake acknowledgement. Keeping voice ready uses additional background memory; turn it off to reduce memory use.
   - Adjust sliders with either the slider or accessible +/- buttons; text fields stay visible above the keyboard and save as you type.
-  - Open the selected AI provider's API-key page from Settings, enter the key locally on your device, then select **Test & Save API settings**. Gemini uses Google's native `generateContent` API; OpenAI and Grok use Chat Completions. Jarvis confirms the API responds before saving, shows staged timeout details, and gives recovery hints for common HTTP errors. Use **Restore provider defaults** to recover from an invalid model or endpoint.
+  - Open the selected AI provider's API-key page from Settings, enter the key locally on your device, then select **Test & Save API settings**. Gemini defaults to `gemini-3.5-flash-lite` and uses Google's native `generateContent` API; OpenAI and Grok use Chat Completions. Jarvis confirms the API responds before saving, shows staged timeout details, and gives recovery hints for common HTTP errors. Use **Restore provider defaults** to recover from an invalid model or endpoint.
 - **Quick Settings Tile & Boot Auto-Start**
   - Add the **Ask Jarvis** Quick Settings tile to summon Jarvis from anywhere.
   - Automatically resumes after reboot if enabled.
@@ -68,6 +72,7 @@ Jarvis/
    - Enable **Display Over Other Apps** for the floating bottom bar.
    - Enable **Jarvis System Control** in Accessibility Settings for screenshots and system navigation.
    - Set Battery usage to **Unrestricted** so Android keeps wake word listening alive.
+5. To enable Google sign-in, create a Google Cloud project and configure the OAuth consent screen. Create a **Web application** OAuth client ID for Credential Manager, and an **Android** OAuth client for package `com.jarvis.assistant` and the app signing certificate's SHA-1 fingerprint. Provide the Web client ID as the Gradle property `googleWebClientId` (or the GitHub Actions secret `GOOGLE_WEB_CLIENT_ID` for release builds). The ID is public app configuration, not an API secret.
 
 ## Swapping in a Dedicated DSP Wake Word Model (Optional)
 

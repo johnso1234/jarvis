@@ -214,6 +214,12 @@ fun SettingsScreen(
                     onCheckedChange = { v -> onUpdate { it.copy(wakeWordEnabled = v) } }
                 )
                 ToggleRow(
+                    title = "Instant voice acknowledgement",
+                    subtitle = "Keeps speech ready in memory so Jarvis can answer “Yes, sir?” faster after the wake phrase",
+                    checked = settings.instantWakeGreeting,
+                    onCheckedChange = { v -> onUpdate { it.copy(instantWakeGreeting = v) } }
+                )
+                ToggleRow(
                     title = "Start automatically on boot",
                     subtitle = "Resume wake word monitoring after phone restart",
                     checked = settings.startOnBoot,
@@ -463,6 +469,16 @@ fun SettingsScreen(
                     valueRange = 3f..15f,
                     adjustmentStep = 1f,
                     onValueChange = { v -> onUpdate { it.copy(barDismissTimeoutSec = v.roundToInt()) } }
+                )
+
+                LabeledSlider(
+                    title = "Expanded chat panel height",
+                    valueText = "${(settings.expandedChatHeightFraction * 100).roundToInt()}%",
+                    value = settings.expandedChatHeightFraction,
+                    valueRange = 0.35f..0.75f,
+                    onValueChange = { value ->
+                        onUpdate { it.copy(expandedChatHeightFraction = value) }
+                    }
                 )
 
                 Button(

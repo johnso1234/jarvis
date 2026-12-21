@@ -22,26 +22,39 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -53,11 +66,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jarvis.assistant.core.AssistantPhase
 import com.jarvis.assistant.core.FloatingBarStyle
+import com.jarvis.assistant.core.InteractionRecord
 import com.jarvis.assistant.ui.components.ArcReactorOrb
 import com.jarvis.assistant.ui.theme.JarvisBlueElectric
 import com.jarvis.assistant.ui.theme.JarvisCyanGlow
@@ -71,6 +86,187 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
+private fun ExpandedChatPane(
+    history: List<InteractionRecord>,
+    transcript: String,
+    responseMessage: String,
+    expandedChatHeightFraction: Float,
+    onTapListen: () -> Unit,
+    onCollapse: () -> Unit,
+    onSubmitText: (String) -> Unit
+) {
+    var draft by remember { mutableStateOf("") }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val listState = rememberLazyListState()
+    val orderedHistory = remember(history) { history.asReversed() }
+
+    LaunchedEffect(orderedHistory.size) {
+        if (orderedHistory.isNotEmpty()) {
+            listState.animateScrollToItem(orderedHistory.lastIndex)
+        }
+    }
+
+    val submit = {
+        val message = draft.trim()
+        if (message.isNotEmpty()) {
+            onSubmitText(message)
+            draft = ""
+            keyboard?.hide()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .shadow(24.dp, RoundedCornerShape(28.dp))
+            .jarvisGlassSurface(RoundedCornerShape(28.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .width(42.dp)
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.4f))
+                .clickable(onClick = onCollapse)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "JARVIS CHAT",
+                    color = JarvisCyanGlow,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.3.sp
+                )
+                Text(
+                    text = "Panel · ${(expandedChatHeightFraction * 100).roundToInt()}% screen",
+                    color = JarvisTextSecondary,
+                    fontSize = 10.sp
+                )
+            }
+            IconButton(onClick = onTapListen, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Mic,
+                    contentDescription = "Speak to Jarvis",
+                    tint = JarvisCyanGlow
+                )
+            }
+            IconButton(onClick = onCollapse, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Collapse chat",
+                    tint = JarvisTextSecondary
+                )
+            }
+        }
+
+        if (responseMessage.isNotBlank() || transcript.isNotBlank()) {
+            Text(
+                text = listOfNotNull(
+                    transcript.takeIf { it.isNotBlank() },
+                    responseMessage.takeIf { it.isNotBlank() }
+                )
+                    .joinToString("  ·  "),
+                color = JarvisTextSecondary,
+                fontSize = 11.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp)
+            )
+        }
+
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (orderedHistory.isEmpty()) {
+                item {
+                    Text(
+                        text = "Ask Jarvis something or use the mic to speak.",
+                        color = JarvisTextSecondary,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                }
+            }
+            items(orderedHistory, key = { it.id }) { record ->
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        text = record.userQuery,
+                        color = JarvisTextPrimary,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .clip(RoundedCornerShape(16.dp, 16.dp, 4.dp, 16.dp))
+                            .background(JarvisBlueElectric.copy(alpha = 0.28f))
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    )
+                    Text(
+                        text = record.jarvisReply,
+                        color = JarvisTextPrimary,
+                        fontSize = 13.sp,
+                        modifier = Modifier
+                            .align(Alignment.Start)
+                            .clip(RoundedCornerShape(16.dp, 16.dp, 16.dp, 4.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                modifier = Modifier.weight(1f),
+                placeholder = { Text("Message Jarvis…", fontSize = 13.sp) },
+                maxLines = 3,
+                shape = RoundedCornerShape(18.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { submit() }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = JarvisTextPrimary,
+                    unfocusedTextColor = JarvisTextPrimary,
+                    focusedBorderColor = JarvisCyanGlow,
+                    unfocusedBorderColor = JarvisTextSecondary.copy(alpha = 0.35f),
+                    cursorColor = JarvisCyanGlow
+                )
+            )
+            IconButton(
+                onClick = submit,
+                enabled = draft.isNotBlank(),
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(JarvisPurple.copy(alpha = if (draft.isNotBlank()) 0.8f else 0.35f))
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Send,
+                    contentDescription = "Send message",
+                    tint = Color.White
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun FloatingAssistantBar(
     visible: Boolean,
     style: FloatingBarStyle,
@@ -81,9 +277,15 @@ fun FloatingAssistantBar(
     glowIntensity: Float,
     onTapListen: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    expanded: Boolean = false,
+    expandedChatHeightFraction: Float = 0.5f,
+    history: List<InteractionRecord> = emptyList(),
+    onExpand: () -> Unit = {},
+    onCollapse: () -> Unit = {},
+    onSubmitText: (String) -> Unit = {}
 ) {
-    var dragOffsetY by remember { mutableFloatStateOf(0f) }
+    var dragOffsetY by remember { mutableStateOf(0f) }
 
     AnimatedVisibility(
         visible = visible,
@@ -98,32 +300,41 @@ fun FloatingAssistantBar(
             targetOffsetY = { it / 2 },
             animationSpec = tween(220)
         ) + fadeOut(tween(180)),
-        modifier = modifier
+        modifier = if (expanded) modifier.fillMaxSize() else modifier
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp)
-                .offset { IntOffset(0, dragOffsetY.roundToInt().coerceAtLeast(0)) }
-                .pointerInput(Unit) {
+            modifier = (if (expanded) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                .then(if (expanded) Modifier else Modifier.padding(horizontal = 16.dp, vertical = 18.dp))
+                .offset { IntOffset(0, if (expanded) 0 else dragOffsetY.roundToInt().coerceAtLeast(0)) }
+                .pointerInput(expanded) {
                     detectVerticalDragGestures(
                         onDragEnd = {
-                            if (dragOffsetY > 90f) {
-                                dragOffsetY = 0f
-                                onDismiss()
-                            } else {
-                                dragOffsetY = 0f
+                            when {
+                                !expanded && dragOffsetY < -80f -> onExpand()
+                                expanded && dragOffsetY > 80f -> onCollapse()
+                                !expanded && dragOffsetY > 90f -> onDismiss()
                             }
+                            dragOffsetY = 0f
                         },
                         onDragCancel = { dragOffsetY = 0f },
                         onVerticalDrag = { _, dragAmount ->
-                            dragOffsetY = (dragOffsetY + dragAmount).coerceAtLeast(0f)
+                            dragOffsetY += dragAmount
                         }
                     )
                 },
             contentAlignment = Alignment.BottomCenter
         ) {
-            when (style) {
+            if (expanded) {
+                ExpandedChatPane(
+                    history = history,
+                    transcript = transcript,
+                    responseMessage = responseMessage,
+                    expandedChatHeightFraction = expandedChatHeightFraction,
+                    onTapListen = onTapListen,
+                    onCollapse = onCollapse,
+                    onSubmitText = onSubmitText
+                )
+            } else when (style) {
                 FloatingBarStyle.ARC_GLOW -> ArcGlowBarContent(
                     phase = phase,
                     transcript = transcript,
@@ -131,6 +342,7 @@ fun FloatingAssistantBar(
                     audioLevel = audioLevel,
                     glowIntensity = glowIntensity,
                     onTapListen = onTapListen,
+                    onExpand = onExpand,
                     onDismiss = onDismiss
                 )
 
@@ -141,6 +353,7 @@ fun FloatingAssistantBar(
                     audioLevel = audioLevel,
                     glowIntensity = glowIntensity,
                     onTapListen = onTapListen,
+                    onExpand = onExpand,
                     onDismiss = onDismiss
                 )
 
@@ -151,6 +364,7 @@ fun FloatingAssistantBar(
                     audioLevel = audioLevel,
                     glowIntensity = glowIntensity,
                     onTapListen = onTapListen,
+                    onExpand = onExpand,
                     onDismiss = onDismiss
                 )
             }
@@ -166,6 +380,7 @@ private fun ArcGlowBarContent(
     audioLevel: Float,
     glowIntensity: Float,
     onTapListen: () -> Unit,
+    onExpand: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val borderBrush = glowBorderBrush(phase, glowIntensity)
@@ -215,6 +430,7 @@ private fun ArcGlowBarContent(
                     .height(3.5.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.28f))
+                    .clickable(onClick = onExpand)
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -273,6 +489,15 @@ private fun ArcGlowBarContent(
 
                 Spacer(modifier = Modifier.width(8.dp))
 
+                IconButton(onClick = onExpand, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        imageVector = Icons.Rounded.ChatBubbleOutline,
+                        contentDescription = "Open chat",
+                        tint = JarvisCyanGlow,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
                 if (phase == AssistantPhase.COMMAND_LISTENING || phase == AssistantPhase.SPEAKING) {
                     GlowingWaveform(
                         phase = phase,
@@ -305,6 +530,7 @@ private fun MinimalPillBarContent(
     audioLevel: Float,
     glowIntensity: Float,
     onTapListen: () -> Unit,
+    onExpand: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val borderBrush = glowBorderBrush(phase, glowIntensity)
@@ -375,6 +601,12 @@ private fun MinimalPillBarContent(
             )
             GlowingWaveform(phase = phase, audioLevel = audioLevel, barCount = 4)
             Icon(
+                imageVector = Icons.Rounded.ChatBubbleOutline,
+                contentDescription = "Open chat",
+                tint = JarvisCyanGlow,
+                modifier = Modifier.size(18.dp).clickable(onClick = onExpand)
+            )
+            Icon(
                 imageVector = Icons.Rounded.Close,
                 contentDescription = "Close",
                 tint = JarvisTextSecondary,
@@ -394,6 +626,7 @@ private fun ReactorPulseBarContent(
     audioLevel: Float,
     glowIntensity: Float,
     onTapListen: () -> Unit,
+    onExpand: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val borderBrush = glowBorderBrush(phase, glowIntensity)
@@ -412,7 +645,7 @@ private fun ReactorPulseBarContent(
             modifier = Modifier
                 .widthIn(max = 330.dp)
                 .jarvisGlassSurface(RoundedCornerShape(22.dp), borderBrush = borderBrush)
-                .clickable(onClick = onDismiss)
+                .clickable(onClick = onExpand)
                 .padding(horizontal = 18.dp, vertical = 10.dp)
         ) {
             Text(
@@ -436,6 +669,12 @@ private fun ReactorPulseBarContent(
                 indication = null,
                 onClick = onTapListen
             )
+        )
+        Text(
+            text = "Swipe up or tap for chat",
+            color = JarvisTextSecondary,
+            fontSize = 10.sp,
+            modifier = Modifier.clickable(onClick = onExpand).padding(top = 4.dp)
         )
     }
 }

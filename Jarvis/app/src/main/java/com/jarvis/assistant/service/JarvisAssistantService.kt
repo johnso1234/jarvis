@@ -87,6 +87,7 @@ class JarvisAssistantService : Service() {
         overlayController = FloatingOverlayController(
             context = this,
             onTapListen = { startActiveCommandSession(skipGreeting = true) },
+            onSubmitText = { text -> executeText(this, text) },
             onDismissed = { onOverlayDismissed() }
         )
         wakeDetector = WakeWordDetector(
@@ -143,11 +144,17 @@ class JarvisAssistantService : Service() {
                     settings.speechRate,
                     settings.speechPitch
                 )
+                if (settings.instantWakeGreeting && settings.speechFeedbackEnabled) {
+                    getSpeaker()
+                } else {
+                    releaseSpeaker()
+                }
                 overlayController.updateAppearance(
                     settings.floatingBarStyle,
                     settings.glowIntensity,
                     settings.themeStyle,
-                    settings.glassOpacity
+                    settings.glassOpacity,
+                    settings.expandedChatHeightFraction
                 )
                 if (JarvisState.state.value.isServiceRunning && !isInActiveSession && !isWakeChecking) {
                     if (settings.wakeWordEnabled) {
@@ -419,7 +426,7 @@ class JarvisAssistantService : Service() {
             isInActiveSession = true
             stopAllWakeEngines()
             speechListener.cancel()
-            releaseSpeaker()
+            speaker?.stop()
             acquireWakeLock()
 
             JarvisState.setTranscript("")
@@ -481,7 +488,7 @@ class JarvisAssistantService : Service() {
             isInActiveSession = true
             stopAllWakeEngines()
             speechListener.cancel()
-            releaseSpeaker()
+            speaker?.stop()
             acquireWakeLock()
 
             JarvisState.setTranscript(text)
@@ -542,7 +549,8 @@ class JarvisAssistantService : Service() {
             currentSettings.floatingBarStyle,
             currentSettings.glowIntensity,
             currentSettings.themeStyle,
-            currentSettings.glassOpacity
+            currentSettings.glassOpacity,
+            currentSettings.expandedChatHeightFraction
         )
         JarvisState.setTranscript("Hey Jarvis, what's the weather?")
         JarvisState.setPhase(
@@ -555,14 +563,7 @@ class JarvisAssistantService : Service() {
     }
 
     private fun speakAndRelease(text: String, onDone: () -> Unit = {}) {
-        val activeSpeaker = getSpeaker()
-        activeSpeaker.speak(text) {
-            if (speaker === activeSpeaker) {
-                activeSpeaker.shutdown()
-                speaker = null
-            }
-            onDone()
-        }
+        getSpeaker().speak(text, onDone)
     }
 
     private fun getSpeaker(): JarvisVoiceSpeaker {
@@ -585,7 +586,9 @@ class JarvisAssistantService : Service() {
     private fun onOverlayDismissed() {
         isInActiveSession = false
         speechListener.cancel()
-        releaseSpeaker()
+        if (!currentSettings.instantWakeGreeting || !currentSettings.speechFeedbackEnabled) {
+            releaseSpeaker()
+        }
         JarvisState.setAudioLevel(0f)
         releaseWakeLock()
         ensureWakeLoopRunning()

@@ -6,8 +6,13 @@ on:
       tag_name:
         description: Release tag
         required: true
-        default: v1.0.5
+        default: v1.0.6
         type: string
+      publish_release:
+        description: Publish APKs as a GitHub release
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -42,9 +47,11 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build ABI-specific and universal APKs
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
         run: |
           cd Jarvis
-          gradle assembleDebug --no-daemon
+          gradle assembleDebug --no-daemon -PgoogleWebClientId="$GOOGLE_WEB_CLIENT_ID"
           cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk ../Jarvis-arm64.apk
           cp app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk ../Jarvis-armv7.apk
           cp app/build/outputs/apk/debug/app-x86_64-debug.apk ../Jarvis-x86_64.apk
@@ -60,11 +67,21 @@ jobs:
 
   release:
     name: Publish GitHub Release
+    if: inputs.publish_release
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: Require Google OAuth configuration
+        env:
+          GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          if [ -z "$GOOGLE_WEB_CLIENT_ID" ]; then
+            echo "::error::Set the GOOGLE_WEB_CLIENT_ID repository secret before publishing."
+            exit 1
+          fi
+
       - name: Check out repository
         uses: actions/checkout@v4
 

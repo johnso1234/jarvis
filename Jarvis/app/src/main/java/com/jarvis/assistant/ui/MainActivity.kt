@@ -1,6 +1,10 @@
 package com.jarvis.assistant.ui
 
 import android.os.Bundle
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialException
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -52,12 +56,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jarvis.assistant.JarvisApplication
+import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.core.AiProvider
 import com.jarvis.assistant.core.JarvisPermissions
 import com.jarvis.assistant.core.JarvisSettings
 import com.jarvis.assistant.core.JarvisState
 import com.jarvis.assistant.service.JarvisAssistantService
 import com.jarvis.assistant.ui.screens.HomeScreen
+import com.jarvis.assistant.ui.screens.OnboardingScreen
 import com.jarvis.assistant.ui.screens.PermissionsScreen
 import com.jarvis.assistant.ui.screens.SettingsScreen
 import com.jarvis.assistant.ui.theme.JarvisBlueDeep
@@ -70,6 +76,8 @@ import com.jarvis.assistant.ui.theme.JarvisVoid
 import com.jarvis.assistant.ui.theme.jarvisGlassSurface
 import com.jarvis.assistant.voice.JarvisVoiceSpeaker
 import com.jarvis.assistant.voice.VoskModelManager
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
 
 private enum class JarvisTab(val label: String, val icon: ImageVector) {
@@ -102,6 +110,8 @@ class MainActivity : ComponentActivity() {
                 var currentTab by remember { mutableStateOf(JarvisTab.HOME) }
                 var permissions by remember { mutableStateOf(JarvisPermissions.snapshot(this)) }
                 var autoStartAttempted by remember { mutableStateOf(false) }
+                var googleSignInEmail by remember { mutableStateOf("") }
+                var googleSignInError by remember { mutableStateOf("") }
 
                 val downloadOfflineModel: () -> Unit = {
                     scope.launch {
@@ -147,9 +157,14 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // Auto-start background wake word service once core permissions are granted
-                LaunchedEffect(permissions.microphone, settings.wakeWordEnabled) {
+                LaunchedEffect(
+                    permissions.microphone,
+                    settings.wakeWordEnabled,
+                    settings.onboardingComplete
+                ) {
                     VoskModelManager.refreshState(this@MainActivity)
-                    if (!autoStartAttempted &&
+                    if (settings.onboardingComplete &&
+                        !autoStartAttempted &&
                         permissions.microphone &&
                         settings.wakeWordEnabled &&
                         !runtime.isServiceRunning
@@ -203,7 +218,54 @@ class MainActivity : ComponentActivity() {
                                 )
                             )
                     )
-                    Scaffold(
+                    if (!settings.onboardingComplete) {
+                        OnboardingScreen(
+                            initialTheme = settings.themeStyle,
+                            googleSignInConfigured = BuildConfig.GOOGLE_WEB_CLIENT_ID.isNotBlank(),
+                            googleSignInEmail = googleSignInEmail,
+                            googleSignInError = googleSignInError,
+                            onGoogleSignIn = {
+                                googleSignInError = ""
+                                scope.launch {
+                                    try {
+                                        googleSignInEmail = signInWithGoogle()
+                                    } catch (error: GetCredentialException) {
+                                        googleSignInError = error.message
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?: "Google sign-in failed. Check your connection and try again."
+                                    } catch (error: IllegalStateException) {
+                                        googleSignInError = error.message
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?: "Google sign-in isn't configured correctly."
+                                    } catch (error: IllegalArgumentException) {
+                                        googleSignInError = error.message
+                                            ?.takeIf { it.isNotBlank() }
+                                            ?: "Google sign-in returned an invalid account."
+                                    }
+                                }
+                            },
+                            onContinueWithoutAccount = {
+                                googleSignInEmail = ""
+                                googleSignInError = ""
+                            },
+                            onFinish = { theme, email ->
+                                scope.launch {
+                                    app.preferences.update {
+                                        it.copy(
+                                            onboardingComplete = true,
+                                            accountMode = if (email.isBlank()) {
+                                                com.jarvis.assistant.core.AccountMode.GUEST
+                                            } else {
+                                                com.jarvis.assistant.core.AccountMode.GOOGLE
+                                            },
+                                            googleAccountEmail = email,
+                                            themeStyle = theme
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    } else Scaffold(
                         containerColor = Color.Transparent,
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         bottomBar = {
@@ -328,6 +390,33 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         previewSpeaker.shutdown()
         super.onDestroy()
+    }
+
+    private suspend fun signInWithGoogle(): String {
+        val webClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.trim()
+        check(webClientId.isNotBlank()) {
+            "Google sign-in isn't configured yet. Add the OAuth Web client ID to this app's build settings."
+        }
+
+        val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(webClientId)
+            .setAutoSelectEnabled(false)
+            .build()
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOption)
+            .build()
+        val result = CredentialManager.create(this).getCredential(this, request)
+        val credential = result.credential as? CustomCredential
+            ?: error("Google did not return a sign-in credential.")
+        check(credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+            "Google returned an unsupported sign-in credential."
+        }
+        val accountId = GoogleIdTokenCredential.createFrom(credential.data).id
+        check(accountId.contains('@')) {
+            "Google sign-in didn't return an email address."
+        }
+        return accountId
     }
 }
 
